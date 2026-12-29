@@ -1,0 +1,35 @@
+# Build artifacts
+/target/
+**/target/
+*.pdb
+
+# Sensitive / local / forbidden files (Section 10)
+*.log
+*.reg
+*.pcap
+*.pcapng
+*.asar
+*.dll
+*.exe
+*.sys
+*.bin
+*.bak
+*_dump*
+captures/
+dumps/
+scratch/
+backups/
+WhirlwindFX/
+*.dmp
+*.etl
+.env
+.env.*
+*.secret
+*.key
+*.token
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
