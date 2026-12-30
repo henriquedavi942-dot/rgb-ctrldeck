@@ -2,6 +2,23 @@
 
 Todas as mudanças relevantes do projeto são documentadas neste arquivo.
 
+## [1.1.0] — 2026-12-30
+
+Rodada de endurecimento, segurança, UX e cobertura de testes produzida pelas Baterias 1 e 2 do Gauntlet Loop (`qwen4` local + revisão obrigatória Código/Guardião nos trechos `unsafe` Win32).
+
+### Melhorias e Correções
+- **Mídia & Segurança LCD (`crates/devices/src/lcd_compositor.rs`):** proteção anti-GIF-bomb em `load_gif_frames` (`MAX_GIF_FILE_BYTES = 16 MB`, `MAX_GIF_DIM = 2048`, `MAX_GIF_ALLOC_BYTES = 64 MB`, checagem de metadata antes do `GifDecoder`, `image::Limits` via `set_limits` e rejeição explícita de dimensões) + testes com GIFs reais via `GifEncoder`.
+- **Persistência Segura (`crates/core/src/config.rs`):** `EngineConfig::sanitize()` chamado em `load_or_default` (clamp de brilho, FPS, LEDs, LCD e canais) e gravação atômica em `save()` via `.json.tmp` + `fs::rename`.
+- **UX da RAM DDR5 (`crates/ui/src/tabs_system.rs`):** color picker inline independente para `RAM Asgard DDR5` no modo `Solid` (não altera mais a cor da placa-mãe Colorful).
+- **Segurança da API Local (`crates/engine/src/local_api.rs`):** comparação constant-time (`constant_time_eq` / `token_matches`) do token Bearer em `/gsi` e demais rotas, mais testes de header `authorization:` em minúsculas e ausente.
+- **CLI (`crates/cli/src/main.rs`):** suporte a `--version`/`-V`/`version` (`RGB CtrlDeck v1.1.0`) e `--help`/`-h`/`help` com saída limpa (exit 0) e testes de `classify_meta_arg`.
+- **Calibração LCD ST7701S (`crates/ui/src/tabs_lcd.rs`):** tooltips em PT-BR e aplicação por teclado (`lost_focus() && changed()`) nos 3 sliders (`Gamma`, `Corte Preto`, `Saturação`).
+- **Clima Open-Meteo (`crates/sensors/src/weather.rs`):** `validate_coords`, validação de temperatura finita, `User-Agent: RGBCtrlDeck/1.0`, verificação obrigatória **`WinHttpQueryHeaders == 200`** e testes unitários.
+- **Áudio WASAPI / FFT (`crates/sensors/src/audio.rs`):** sanitização `NaN`/`Inf` em `compute_spectrum_bands`, helper `mix_f32_frames_to_mono`, validação `is_ieee_float_format` (incluindo `WAVEFORMATEXTENSIBLE` antes de `CoTaskMemFree`) e testes unitários.
+- **Ambiente de Tela GDI (`crates/sensors/src/screen.rs`):** `GdiFlush()` após `StretchBlt`, helper `bgra_to_rgb24`, proteção contra `smoothing` não-finito em `apply_ema` e testes unitários.
+- **Ferramental:** adicionado `scripts/gauntlet_local.py` (Gauntlet Loop 100% local via Basalt, com trava de arquivos de hardware/`unsafe`, fila `--queue`, commits atômicos e log automático).
+- **Testes:** **89/89** testes unitários e de integração passando (de 61 na `v1.0.0` para 89 na `v1.1.0`).
+
 ## [1.0.0] — 2026-12-30
 
 Primeiro lançamento estável do **RGB CtrlDeck**, consolidando as Fases 0–11 em um único app nativo em Rust para Windows 11.

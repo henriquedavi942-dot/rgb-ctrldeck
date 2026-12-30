@@ -291,7 +291,7 @@ impl EngineConfig {
     }
 
     pub fn load_or_default(path: &Path) -> Self {
-        match fs::read_to_string(path) {
+        let mut cfg = match fs::read_to_string(path) {
             Ok(raw) => {
                 let mut cfg: Self = serde_json::from_str(&raw).unwrap_or_default();
                 if cfg.profiles.is_empty() {
@@ -300,6 +300,22 @@ impl EngineConfig {
                 cfg
             }
             Err(_) => Self::default(),
+        };
+        cfg.sanitize();
+        cfg
+    }
+
+    /// Sanitização defensiva: mantém todos os campos dentro dos limites seguros.
+    pub fn sanitize(&mut self) {
+        self.brightness = self.brightness.min(100);
+        self.fps_animated = self.fps_animated.clamp(10, 120);
+        self.colorful_led_count = self.colorful_led_count.clamp(1, 200);
+        self.lcd.brightness = self.lcd.brightness.min(100);
+        self.lcd.max_jpeg_kb = self.lcd.max_jpeg_kb.clamp(16, 128);
+        self.lcd.keepalive_ms = self.lcd.keepalive_ms.clamp(500, 30_000);
+        for ch in &mut self.channels {
+            ch.led_count = ch.led_count.min(132);
+            ch.brightness = ch.brightness.min(100);
         }
     }
 
@@ -310,7 +326,14 @@ impl EngineConfig {
         }
         let json = serde_json::to_string_pretty(self)
             .map_err(|e| format!("Falha ao serializar configuração: {e}"))?;
-        fs::write(path, json).map_err(|e| format!("Falha ao salvar configuração: {e}"))
+        let tmp = path.with_extension("json.tmp");
+        fs::write(&tmp, &json)
+            .map_err(|e| format!("Falha ao gravar arquivo temporário de configuração: {e}"))?;
+        if let Err(e) = fs::rename(&tmp, path) {
+            let _ = fs::remove_file(&tmp);
+            return Err(format!("Falha ao salvar configuração: {e}"));
+        }
+        Ok(())
     }
 
     pub fn total_leds(&self) -> usize {
@@ -332,5 +355,57 @@ mod tests {
         assert_eq!(cfg.channels.len(), 8);
         assert_eq!(cfg.total_leds(), 172);
         assert_eq!(cfg.color_mode, ColorMode::Rgb888);
+    }
+
+    #[test]
+    fn sanitize_clamps_out_of_range_values() {
+        let mut cfg = EngineConfig {
+            brightness: 250,
+            fps_animated: 2,
+            colorful_led_count: 999,
+            ..Default::default()
+        };
+        cfg.lcd.brightness = 150;
+        cfg.lcd.max_jpeg_kb = 4;
+        cfg.lcd.keepalive_ms = 50;
+        cfg.channels[0].led_count = 200;
+        cfg.channels[0].brightness = 180;
+
+        cfg.sanitize();
+
+        assert_eq!(cfg.brightness, 100);
+        assert_eq!(cfg.fps_animated, 10);
+        assert_eq!(cfg.colorful_led_count, 200);
+        assert_eq!(cfg.lcd.brightness, 100);
+        assert_eq!(cfg.lcd.max_jpeg_kb, 16);
+        assert_eq!(cfg.lcd.keepalive_ms, 500);
+        assert_eq!(cfg.channels[0].led_count, 132);
+        assert_eq!(cfg.channels[0].brightness, 100);
+    }
+
+    #[test]
+    fn save_and_load_roundtrip_atomic() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let path = std::env::temp_dir().join(format!("rgb95-config-test-{unique}.json"));
+        let tmp = path.with_extension("json.tmp");
+
+        let cfg = EngineConfig {
+            brightness: 77,
+            ..Default::default()
+        };
+        cfg.save(&path)
+            .expect("falha ao salvar configuração de teste");
+
+        let loaded = EngineConfig::load_or_default(&path);
+
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&tmp);
+
+        assert_eq!(loaded.brightness, 77);
+        assert_eq!(loaded.channels.len(), cfg.channels.len());
+        assert_eq!(loaded.color_mode, cfg.color_mode);
     }
 }

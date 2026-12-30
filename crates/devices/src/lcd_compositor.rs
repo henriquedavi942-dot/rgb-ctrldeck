@@ -27,6 +27,9 @@ const FAITHFUL_SEMIBOLD_OTF: &[u8] =
     include_bytes!("../../ui/assets/fonts/Faithful32xSemibold.otf");
 
 const MAX_GIF_FRAMES: usize = 90;
+const MAX_GIF_FILE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_GIF_DIM: u32 = 2048;
+const MAX_GIF_ALLOC_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_MJPEG_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_MJPEG_FRAMES: usize = 600;
 
@@ -2367,11 +2370,32 @@ fn draw_procedural_retro_gif(
 /// Decodifica um GIF animado em quadros RGB24 redimensionados para `width × height`.
 pub fn load_gif_frames(path: &Path, width: u16, height: u16) -> Result<Vec<AnimatedFrame>, String> {
     let file = File::open(path).map_err(|e| format!("Falha ao abrir GIF: {e}"))?;
-    let decoder =
+    let meta = file
+        .metadata()
+        .map_err(|e| format!("Falha ao ler metadados do GIF: {e}"))?;
+    if meta.len() > MAX_GIF_FILE_BYTES {
+        return Err(format!(
+            "GIF excede o limite de {} MB.",
+            MAX_GIF_FILE_BYTES / (1024 * 1024)
+        ));
+    }
+    let mut decoder =
         GifDecoder::new(BufReader::new(file)).map_err(|e| format!("GIF inválido: {e}"))?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_GIF_DIM);
+    limits.max_image_height = Some(MAX_GIF_DIM);
+    limits.max_alloc = Some(MAX_GIF_ALLOC_BYTES);
+    decoder
+        .set_limits(limits)
+        .map_err(|e| format!("Limites do GIF excedidos: {e}"))?;
     let (gw, gh) = decoder.dimensions();
     if gw == 0 || gh == 0 {
         return Err("Dimensões do GIF inválidas.".to_string());
+    }
+    if gw > MAX_GIF_DIM || gh > MAX_GIF_DIM {
+        return Err(format!(
+            "Dimensões do GIF excedem o limite de {MAX_GIF_DIM} px."
+        ));
     }
 
     let frames = decoder.into_frames();
@@ -2648,5 +2672,46 @@ mod tests {
         assert_eq!(frames.len(), 2);
         assert_eq!(frames[0], vec![0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9]);
         assert_eq!(frames[1], vec![0xFF, 0xD8, 0xAA, 0xBB, 0xFF, 0xD9]);
+    }
+
+    #[test]
+    fn load_gif_frames_rejects_oversized_file() {
+        let path = std::env::temp_dir().join("rgb95_lcd_gif_oversized_file.gif");
+        let file = File::create(&path).expect("cria arquivo temporário");
+        file.set_len(MAX_GIF_FILE_BYTES + 1)
+            .expect("define tamanho esparso do GIF");
+        drop(file);
+
+        let err = match load_gif_frames(&path, 8, 8) {
+            Ok(_) => panic!("GIF acima do limite deveria ser rejeitado"),
+            Err(e) => e,
+        };
+        let _ = std::fs::remove_file(&path);
+        assert!(err.contains("excede o limite de"), "erro inesperado: {err}");
+    }
+
+    #[test]
+    fn load_gif_frames_rejects_oversized_dimensions() {
+        for (w, h) in [(2049u32, 1u32), (1u32, 2049u32)] {
+            let path = std::env::temp_dir().join(format!("rgb95_lcd_gif_dims_{w}x{h}.gif"));
+            {
+                let file = File::create(&path).expect("cria arquivo temporário");
+                let mut encoder = image::codecs::gif::GifEncoder::new(file);
+                encoder
+                    .encode_frame(image::Frame::new(image::RgbaImage::new(w, h)))
+                    .expect("grava GIF válido");
+            }
+
+            let err = match load_gif_frames(&path, 8, 8) {
+                Ok(_) => panic!("GIF {w}x{h} deveria ser rejeitado"),
+                Err(e) => e,
+            };
+            let _ = std::fs::remove_file(&path);
+            assert!(
+                err.contains("Dimensões do GIF excedem")
+                    || err.contains("Limites do GIF excedidos"),
+                "GIF {w}x{h} gerou erro inesperado: {err}"
+            );
+        }
     }
 }

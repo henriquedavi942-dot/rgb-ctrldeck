@@ -108,11 +108,32 @@ fn print_usage() {
     );
 }
 
+/// Classifica argumentos meta (versão/ajuda). Retorna `None` para comandos comuns.
+fn classify_meta_arg(arg: &str) -> Option<&'static str> {
+    match arg {
+        "--version" | "-V" | "version" => Some("version"),
+        "--help" | "-h" | "help" => Some("help"),
+        _ => None,
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         print_usage();
         return;
+    }
+
+    match classify_meta_arg(&args[0]) {
+        Some("version") => {
+            println!("RGB CtrlDeck v{}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+        Some("help") => {
+            print_usage();
+            return;
+        }
+        _ => {}
     }
 
     let result: Result<Option<IpcRequest>, String> = match args[0].as_str() {
@@ -310,5 +331,32 @@ fn main() {
             eprintln!("ERRO: {e}");
             std::process::exit(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::classify_meta_arg;
+
+    #[test]
+    fn version_aliases() {
+        assert_eq!(classify_meta_arg("--version"), Some("version"));
+        assert_eq!(classify_meta_arg("-V"), Some("version"));
+        assert_eq!(classify_meta_arg("version"), Some("version"));
+    }
+
+    #[test]
+    fn help_aliases() {
+        assert_eq!(classify_meta_arg("--help"), Some("help"));
+        assert_eq!(classify_meta_arg("-h"), Some("help"));
+        assert_eq!(classify_meta_arg("help"), Some("help"));
+    }
+
+    #[test]
+    fn regular_commands_are_not_meta() {
+        assert_eq!(classify_meta_arg("status"), None);
+        assert_eq!(classify_meta_arg("color"), None);
+        assert_eq!(classify_meta_arg(""), None);
+        assert_eq!(classify_meta_arg("-version"), None);
     }
 }

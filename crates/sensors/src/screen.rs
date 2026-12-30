@@ -7,7 +7,7 @@ use rgb95_core::Rgb;
 use windows::Win32::Foundation::{BOOL, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS,
-    DeleteDC, DeleteObject, EnumDisplayMonitors, GetDC, HALFTONE, HDC, HGDIOBJ, HMONITOR,
+    DeleteDC, DeleteObject, EnumDisplayMonitors, GdiFlush, GetDC, HALFTONE, HDC, HGDIOBJ, HMONITOR,
     ReleaseDC, SRCCOPY, SelectObject, SetStretchBltMode, StretchBlt,
 };
 
@@ -156,12 +156,9 @@ impl ScreenCapturer {
                 mon.height,
                 SRCCOPY,
             );
+            let _ = GdiFlush();
             let bgra = std::slice::from_raw_parts(self.pixels_ptr, GRID_W * GRID_H * 4);
-            let mut rgb = Vec::with_capacity(GRID_W * GRID_H);
-            for px in bgra.as_chunks::<4>().0 {
-                rgb.push(Rgb::new(px[2], px[1], px[0]));
-            }
-            rgb
+            bgra_to_rgb24(bgra)
         };
 
         apply_ema(&mut self.smooth, &raw_rgb, smoothing)
@@ -181,7 +178,11 @@ impl Drop for ScreenCapturer {
 }
 
 pub fn apply_ema(state: &mut [[f32; 3]], raw: &[Rgb], smoothing: f32) -> Vec<Rgb> {
-    let keep = smoothing.clamp(0.0, 0.95);
+    let keep = if smoothing.is_finite() {
+        smoothing.clamp(0.0, 0.95)
+    } else {
+        0.0
+    };
     let alpha = 1.0 - keep;
     let mut out = Vec::with_capacity(raw.len());
     for (s, c) in state.iter_mut().zip(raw.iter()) {
@@ -197,6 +198,16 @@ pub fn apply_ema(state: &mut [[f32; 3]], raw: &[Rgb], smoothing: f32) -> Vec<Rgb
     out
 }
 
+/// Converte pixels BGRA (4 bytes: b, g, r, alpha) em `Rgb` (r, g, b).
+/// Bytes que não formam um pixel completo são ignorados.
+pub fn bgra_to_rgb24(bgra: &[u8]) -> Vec<Rgb> {
+    let mut out = Vec::with_capacity(bgra.len() / 4);
+    for px in bgra.as_chunks::<4>().0 {
+        out.push(Rgb::new(px[2], px[1], px[0]));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,5 +219,35 @@ mod tests {
         let out = apply_ema(&mut state, &raw, 0.5);
         assert_eq!(out[0], Rgb::new(100, 50, 0));
         assert_eq!(out[1], Rgb::new(0, 0, 100));
+    }
+
+    #[test]
+    fn ema_nan_smoothing_returns_raw() {
+        let mut state = vec![[0.0_f32, 0.0, 0.0]; 2];
+        let raw = vec![Rgb::new(11, 22, 33), Rgb::new(44, 55, 66)];
+        let out = apply_ema(&mut state, &raw, f32::NAN);
+        assert_eq!(out[0], Rgb::new(11, 22, 33));
+        assert_eq!(out[1], Rgb::new(44, 55, 66));
+    }
+
+    #[test]
+    fn ema_smoothing_clamps_to_095() {
+        let mut state = vec![[0.0_f32, 0.0, 0.0]; 1];
+        let raw = vec![Rgb::new(200, 100, 0)];
+        let out = apply_ema(&mut state, &raw, 5.0);
+        assert_eq!(out[0], Rgb::new(10, 5, 0));
+    }
+
+    #[test]
+    fn bgra_to_rgb24_converts_and_ignores_tail() {
+        let bgra = [10u8, 20, 30, 255, 40, 50, 60, 255, 99, 88];
+        let out = bgra_to_rgb24(&bgra);
+        assert_eq!(out, vec![Rgb::new(30, 20, 10), Rgb::new(60, 50, 40)]);
+    }
+
+    #[test]
+    fn bgra_to_rgb24_empty_or_partial() {
+        assert!(bgra_to_rgb24(&[]).is_empty());
+        assert!(bgra_to_rgb24(&[1, 2, 3]).is_empty());
     }
 }

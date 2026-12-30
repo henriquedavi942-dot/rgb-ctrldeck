@@ -447,31 +447,37 @@ pub fn draw_lcd_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                         }
                                     });
                                     let c = &mut app.lcd_scene.color_cal;
-                                    if ui
+                                    let r = ui
                                         .add(
                                             egui::Slider::new(&mut c.gamma, 0.8..=2.0)
                                                 .text("Gamma"),
                                         )
-                                        .drag_stopped()
-                                    {
+                                        .on_hover_text(
+                                            "Ajusta curva de luminosidade (padrão ST7701S: 1.15–1.30)",
+                                        );
+                                    if r.drag_stopped() || (r.lost_focus() && r.changed()) {
                                         changed = true;
                                     }
-                                    if ui
+                                    let r = ui
                                         .add(
                                             egui::Slider::new(&mut c.black_cut, 0..=32)
                                                 .text("Corte Preto"),
                                         )
-                                        .drag_stopped()
-                                    {
+                                        .on_hover_text(
+                                            "Eleva o ponto de preto para evitar lavado no painel",
+                                        );
+                                    if r.drag_stopped() || (r.lost_focus() && r.changed()) {
                                         changed = true;
                                     }
-                                    if ui
+                                    let r = ui
                                         .add(
                                             egui::Slider::new(&mut c.saturation, 0.7..=1.6)
                                                 .text("Saturação"),
                                         )
-                                        .drag_stopped()
-                                    {
+                                        .on_hover_text(
+                                            "Reforça ou reduz a vivacidade das cores (Rec.709)",
+                                        );
+                                    if r.drag_stopped() || (r.lost_focus() && r.changed()) {
                                         changed = true;
                                     }
                                     ui.horizontal(|ui| {

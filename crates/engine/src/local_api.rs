@@ -154,6 +154,27 @@ pub fn parse_http_request(raw: &str) -> (&str, &str, Option<&str>, &str) {
     (method, path, bearer, body)
 }
 
+/// Compara dois slices em tempo constante: acumula XOR de todos os bytes
+/// sem early-exit no laço. Retorna `false` se os tamanhos diferirem.
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff: u8 = 0;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+/// Compara o token fornecido com o esperado usando comparação em tempo constante.
+fn token_matches(provided: Option<&str>, expected: &str) -> bool {
+    match provided {
+        Some(p) => constant_time_eq(p.as_bytes(), expected.as_bytes()),
+        None => false,
+    }
+}
+
 fn route_request(
     method: &str,
     path: &str,
@@ -181,7 +202,7 @@ fn route_request(
             .get("auth")
             .and_then(|a| a.get("token"))
             .and_then(|t| t.as_str());
-        if auth_bearer != Some(expected_token) && body_tok != Some(expected_token) {
+        if !token_matches(auth_bearer, expected_token) && !token_matches(body_tok, expected_token) {
             return (
                 "401 Unauthorized",
                 r#"{"error":"token invalido"}"#.to_string(),
@@ -191,7 +212,7 @@ fn route_request(
         return ("200 OK", r#"{"ok":true}"#.to_string());
     }
 
-    if auth_bearer != Some(expected_token) {
+    if !token_matches(auth_bearer, expected_token) {
         return (
             "401 Unauthorized",
             r#"{"error":"token invalido"}"#.to_string(),
@@ -299,5 +320,44 @@ mod tests {
         assert_eq!(path, "/api/v1/color");
         assert_eq!(bearer, Some("abc123"));
         assert_eq!(body, "{\"hex\":\"#FF0000\"}");
+    }
+
+    #[test]
+    fn parse_http_request_lowercase_authorization() {
+        let req = "POST /api/v1/color HTTP/1.1\r\nHost: 127.0.0.1\r\nauthorization: Bearer abc123\r\n\r\n{\"hex\":\"#FF0000\"}";
+        let (method, path, bearer, body) = parse_http_request(req);
+        assert_eq!(method, "POST");
+        assert_eq!(path, "/api/v1/color");
+        assert_eq!(bearer, Some("abc123"));
+        assert_eq!(body, "{\"hex\":\"#FF0000\"}");
+    }
+
+    #[test]
+    fn parse_http_request_without_authorization() {
+        let req = "GET /api/v1/status HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
+        let (method, path, bearer, body) = parse_http_request(req);
+        assert_eq!(method, "GET");
+        assert_eq!(path, "/api/v1/status");
+        assert_eq!(bearer, None);
+        assert_eq!(body, "");
+    }
+
+    #[test]
+    fn constant_time_eq_basics() {
+        assert!(constant_time_eq(b"abc123", b"abc123"));
+        assert!(!constant_time_eq(b"abc123", b"xbc123"));
+        assert!(!constant_time_eq(b"abc123", b"abc124"));
+        assert!(!constant_time_eq(b"abc123", b"abc12"));
+        assert!(!constant_time_eq(b"abc123", b"abc1234"));
+        assert!(constant_time_eq(b"", b""));
+        assert!(!constant_time_eq(b"", b"x"));
+    }
+
+    #[test]
+    fn token_matches_basics() {
+        assert!(token_matches(Some("abc123"), "abc123"));
+        assert!(!token_matches(Some("abc124"), "abc123"));
+        assert!(!token_matches(None, "abc123"));
+        assert!(!token_matches(Some(""), "abc123"));
     }
 }

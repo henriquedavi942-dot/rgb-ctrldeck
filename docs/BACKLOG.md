@@ -25,8 +25,11 @@ Itens identificados na Fase 0 e priorizados por valor:
 16. ~~**[Alta — Fase 10.1]** Retorno da UI para `glow` (OpenGL, `-63%` RAM, `9,74 MB` totais), customização SignalRGB 1:1 em tempo real, Playlist LCD, painel web mobile inline (`GET /`), fonte oficial **Faithful 32x** (SIL OFL 1.1) nos 7 temas retrô + UI e correção de `AverageSmooth` (Canal 2, top-35%, wakeup imediato).~~ *(Concluído, aprovado 3/3 e confirmado fisicamente em 2026-12-30)*
 17. ~~**[Alta — Fase 11 / v1.0.0]** Bump `1.0.0`, `README.md`, `CHANGELOG.md`, scripts de empacotamento (`packaging/`), pacote portátil `.zip` + `.sha256`, benchmark final e auditoria do Guardião para lançamento.~~ *(Concluído em 2026-12-30)*
 
-## Roadmap pós-v1.0 (`v1.1+`)
-- **[Opcional — v1.1]** Macros e curvas de ventoinha com fail-safe (mediante aprovação explícita antes de tocar em hardware de ventoinhas/bomba).
-- **[Segurança — v1.1]** `BCryptGenRandom` no token da API local (`local_api.rs`), checar formato IEEE float em `audio.rs`, `GdiFlush()` em `screen.rs`, `WINHTTP_QUERY_STATUS_CODE == 200` em `weather.rs` e `image::Limits` em `load_gif_frames`.
-- **[UX — v1.1]** Color picker inline para `ram_sync_mode == Solid`, `on_hover_text` no botão `«`/`»` da sidebar e `lost_focus() && changed()` nos sliders ST7701S.
-- **[CI — v1.1]** Workflow GitHub Actions para compilar e publicar instalador Inno Setup (`packaging/rgb-ctrldeck.iss`) automaticamente em tags `v*`.
+## Concluídos na `v1.1.0` (2026-12-30)
+- ~~**[Segurança — v1.1]** Proteção anti-GIF-bomb (`image::Limits`, 16 MB, 2048 px) em `load_gif_frames`, validação HTTP 200 em `weather.rs`, verificação IEEE float/`WAVEFORMATEXTENSIBLE` em `audio.rs`, `GdiFlush()` em `screen.rs` e comparação constant-time do token Bearer em `local_api.rs`.~~
+- ~~**[Core/UX — v1.1]** `EngineConfig::sanitize()` + gravação atômica, color picker inline da RAM `Solid`, tooltips + teclado nos sliders ST7701S e `--version`/`--help` na CLI.~~
+
+## Roadmap pós-v1.1 (`v1.2+`)
+- **[Opcional — v1.2]** Macros e curvas de ventoinha com fail-safe (mediante aprovação explícita antes de tocar em hardware de ventoinhas/bomba).
+- **[Segurança — v1.2]** `BCryptGenRandom` no token da API local (`local_api.rs`).
+- **[CI — v1.2]** Workflow GitHub Actions para compilar e publicar instalador Inno Setup (`packaging/rgb-ctrldeck.iss`) automaticamente em tags `v*`.

@@ -407,6 +407,14 @@ pub fn draw_system_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                                 ColorfulSyncMode::Solid(app.colorful_solid_color);
                                         }
                                     });
+                                if let ColorfulSyncMode::Solid(c) = app.ram_sync_mode {
+                                    let mut arr = [c.r, c.g, c.b];
+                                    if ui.color_edit_button_srgb(&mut arr).changed() {
+                                        app.ram_sync_mode = ColorfulSyncMode::Solid(
+                                            rgb95_core::Rgb::new(arr[0], arr[1], arr[2]),
+                                        );
+                                    }
+                                }
                                 if win95_button(ui, "Aplicar RAM DDR5", ButtonStyle::Default)
                                     .clicked()
                                 {
