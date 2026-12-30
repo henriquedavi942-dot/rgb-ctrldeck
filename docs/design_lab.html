@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>RGB95 — Laboratório de Design & Layout Adaptativo</title>
+<style>
+  :root {
+    --bg: #3A3D42;
+    --panel: #25282C;
+    --navy: #1A2B6D;
+    --text: #F2F2F2;
+    --muted: #B8BEC7;
+    --border: #000000;
+    --yellow: #FFD400;
+    --magenta: #FF3EA5;
+    --emerald: #4ADE80;
+    --cyan: #38BDF8;
+    --track: #15181C;
+    --btn: #3A3D42;
+  }
+  body.theme-beige {
+    --bg: #DDD3BA;
+    --panel: #F5EFE0;
+    --navy: #23395B;
+    --text: #1A1612;
+    --muted: #4E463B;
+    --yellow: #C97A16;
+    --magenta: #B8325A;
+    --emerald: #1B7A4B;
+    --cyan: #23395B;
+    --track: #C8BEA4;
+    --btn: #DDD3BA;
+  }
+  body.theme-classic {
+    --bg: #C0C0C0;
+    --panel: #FFFFFF;
+    --navy: #000080;
+    --text: #000000;
+    --muted: #3A3D42;
+    --yellow: #000080;
+    --magenta: #D81B60;
+    --emerald: #047857;
+    --cyan: #000080;
+    --track: #D8D8D8;
+    --btn: #C0C0C0;
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+  body {
+    margin: 0; padding: 20px; background: var(--bg); color: var(--text);
+  }
+  h1, h2 { margin: 0 0 10px 0; font-family: monospace; letter-spacing: 0.5px; }
+  .win {
+    background: var(--panel);
+    border: 3px solid var(--border);
+    box-shadow: 5px 5px 0 #000;
+    margin-bottom: 20px;
+  }
+  .win-title {
+    background: var(--navy); color: #fff; padding: 6px 10px;
+    border-bottom: 3px solid #000; font-family: monospace; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; font-size: 14px;
+  }
+  .win-btns { display: flex; gap: 3px; }
+  .win-btns span {
+    width: 18px; height: 18px; border: 2px solid #000; background: var(--btn);
+    color: var(--text); display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; line-height: 1; font-weight: 700;
+  }
+  .win-body { padding: 14px; }
+  button {
+    background: var(--btn); color: var(--text); border: 2px solid #000;
+    box-shadow: 2px 2px 0 #000; padding: 6px 10px; cursor: pointer;
+    font-weight: 700; font-size: 13px;
+  }
+  button.primary { background: #FFD400; color: #000; }
+  button:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 #000; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .studio { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 1150px) { .studio { grid-template-columns: 1fr; } }
+
+  .mod-list { display: flex; flex-direction: column; gap: 6px; }
+  .mod-item {
+    display: grid; grid-template-columns: 24px 1fr auto auto auto; gap: 6px;
+    align-items: center; background: var(--bg); border: 2px solid #000; padding: 5px 7px;
+  }
+  .lcd-frame {
+    background: #111; border: 4px solid #000; box-shadow: 6px 6px 0 #000;
+    padding: 8px; width: 100%; max-width: 984px;
+  }
+  #lcdCanvas {
+    width: 100%; height: auto; aspect-ratio: 2 / 1; display: block;
+    border: 2px solid #000;
+  }
+  .app-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 960px) { .app-grid { grid-template-columns: 1fr; } }
+  .mock-app { border: 3px solid #000; background: var(--panel); padding: 8px; font-size: 12px; }
+  .mock-boxes { display: grid; gap: 6px; margin-top: 8px; }
+  .mock-box { background: var(--bg); border: 2px solid #000; padding: 10px; font-family: monospace; }
+</style>
+</head>
+<body>
+
+<div class="win">
+  <div class="win-title">
+    <span>RGB95_DESIGN_LAB.EXE — Laboratório Interativo (960×480 Auto-Reflow)</span>
+    <div class="win-btns"><span>_</span><span>□</span><span>×</span></div>
+  </div>
+  <div class="win-body row">
+    <strong>Tema do Laboratório:</strong>
+    <button onclick="setUiTheme('dark')">Escuro Suave</button>
+    <button class="primary" onclick="setUiTheme('beige')">Retro Bege</button>
+    <button onclick="setUiTheme('classic')">Win95 Clássico</button>
+    <span style="margin-left:auto;color:var(--muted);font-family:monospace;">Zero-Hole Grid • 2:1 (960×480)</span>
+  </div>
+</div>
+
+<div class="studio">
+  <div class="win">
+    <div class="win-title">
+      <span>MODULOS.SYS</span>
+      <div class="win-btns"><span>_</span><span>□</span><span>×</span></div>
+    </div>
+    <div class="win-body">
+      <div class="row" style="margin-bottom:10px;">
+        <button onclick="applyPreset('full')">Completo (6)</button>
+        <button onclick="applyPreset('no_media')">Sem Mídia (5)</button>
+        <button onclick="applyPreset('minimal')">Minimal (4)</button>
+        <button onclick="applyPreset('gif_hero')">Hero GIF (4)</button>
+      </div>
+      <label class="row" style="margin-bottom:10px;">
+        <input type="checkbox" id="autoReflow" checked onchange="render()" />
+        <strong>Auto-Reflow (preencher espaços vazios)</strong>
+      </label>
+      <div id="modList" class="mod-list"></div>
+    </div>
+  </div>
+
+  <div class="win">
+    <div class="win-title">
+      <span>TELA_LCD_PREVIEW.EXE (960×480 real)</span>
+      <div class="win-btns"><span>_</span><span>□</span><span>×</span></div>
+    </div>
+    <div class="win-body">
+      <div class="row" style="margin-bottom:10px;">
+        <strong>Estilo LCD:</strong>
+        <button onclick="setLcdStyle('soft_dark')">Win95 Escuro</button>
+        <button onclick="setLcdStyle('classic')">Win95 Clássico</button>
+        <button class="primary" onclick="setLcdStyle('beige')">Retro Bege</button>
+        <button onclick="setLcdStyle('cyber')">Fósforo CRT</button>
+        <button onclick="setLcdStyle('minimal')">Brutal Minimal</button>
+      </div>
+      <div class="lcd-frame">
+        <canvas id="lcdCanvas" width="960" height="480"></canvas>
+      </div>
+      <p id="metricsInfo" style="font-family:monospace;color:var(--muted);margin:8px 0 0 0;"></p>
+    </div>
+  </div>
+</div>
+
+<div class="win">
+  <div class="win-title">
+    <span>APP_UI_CONCEITOS.SYS — Comparação de Layouts</span>
+    <div class="win-btns"><span>_</span><span>□</span><span>×</span></div>
+  </div>
+  <div class="win-body app-grid">
+    <div class="mock-app">
+      <strong>A) Estúdio Split (escolhido)</strong>
+      <div class="mock-boxes" style="grid-template-columns: 1fr 1.2fr;">
+        <div class="mock-box">Módulos + Ordem + Peso<br/>1×/2× + GIF</div>
+        <div class="mock-box" style="background:var(--track);">Preview 960×480<br/>ao vivo (espelho)</div>
+      </div>
+    </div>
+    <div class="mock-app">
+      <strong>B) 3 Colunas Clássicas</strong>
+      <div class="mock-boxes" style="grid-template-columns: 0.7fr 1.3fr 0.9fr;">
+        <div class="mock-box">Árvore</div>
+        <div class="mock-box">Preview</div>
+        <div class="mock-box">Props</div>
+      </div>
+    </div>
+    <div class="mock-app">
+      <strong>C) Bento Compacto</strong>
+      <div class="mock-boxes" style="grid-template-columns: 1fr 1fr;">
+        <div class="mock-box" style="grid-column:span 2;">Preview Largo</div>
+        <div class="mock-box">Temas</div>
+        <div class="mock-box">Módulos</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PALETTES = {
+  soft_dark: { name: "Win95 Soft Dark", bg:"#3A3D42", card:"#25282C", navy:"#1A2B6D", title:"#FFFFFF", border:"#000000", shadow:"#000000", bevel:"#646970", btn:"#3A3D42", text:"#F2F2F2", muted:"#B8BEC7", accent1:"#FFD400", accent2:"#FF3EA5", ok:"#4ADE80", cyan:"#38BDF8", track:"#15181C", chrome:true },
+  classic:   { name: "Win95 Clássico",  bg:"#C0C0C0", card:"#FFFFFF", navy:"#000080", title:"#FFFFFF", border:"#000000", shadow:"#000000", bevel:"#FFFFFF", btn:"#C0C0C0", text:"#000000", muted:"#3A3D42", accent1:"#000080", accent2:"#D81B60", ok:"#047857", cyan:"#000080", track:"#D8D8D8", chrome:true },
+  beige:     { name: "Retro Bege 95",   bg:"#DDD3BA", card:"#F5EFE0", navy:"#23395B", title:"#FFFFFF", border:"#000000", shadow:"#000000", bevel:"#FAF6EB", btn:"#DDD3BA", text:"#1A1612", muted:"#4E463B", accent1:"#C97A16", accent2:"#B8325A", ok:"#1B7A4B", cyan:"#23395B", track:"#C8BEA4", chrome:true },
+  cyber:     { name: "Fósforo CRT",     bg:"#121417", card:"#1A1E22", navy:"#1D3B2A", title:"#4ADE80", border:"#000000", shadow:"#000000", bevel:"#2D5A3F", btn:"#1A1E22", text:"#4ADE80", muted:"#7DA88C", accent1:"#FFB000", accent2:"#4ADE80", ok:"#4ADE80", cyan:"#34D399", track:"#0D100F", chrome:true },
+  minimal:   { name: "Brutal Minimal",  bg:"#ECE7DC", card:"#FFFFFF", navy:"#000000", title:"#FFFFFF", border:"#000000", shadow:"#000000", bevel:"#FFFFFF", btn:"#FFFFFF", text:"#000000", muted:"#444444", accent1:"#FFD400", accent2:"#FF3EA5", ok:"#059669", cyan:"#000000", track:"#E5E0D5", chrome:false }
+};
+
+let lcdStyle = "beige";
+let tick = 0;
+
+let modules = [
+  { id:"clock",   title:"RELÓGIO.EXE", enabled:true,  weight:1, kind:"clock" },
+  { id:"cpu",     title:"CPU.SYS",     enabled:true,  weight:1, kind:"cpu" },
+  { id:"gpu",     title:"GPU.SYS",     enabled:true,  weight:1, kind:"gpu" },
+  { id:"media",   title:"MEDIA.EXE",   enabled:true,  weight:2, kind:"media" },
+  { id:"weather", title:"SÃO PAULO",   enabled:true,  weight:1, kind:"weather" },
+  { id:"ram",     title:"RAM.SYS",     enabled:true,  weight:1, kind:"ram" },
+  { id:"gif",     title:"GIF.EXE",     enabled:false, weight:1, kind:"gif" },
+  { id:"disk",    title:"DISCO.SYS",   enabled:false, weight:1, kind:"disk" },
+];
+
+function setUiTheme(t) {
+  document.body.className = t === "beige" ? "theme-beige" : t === "classic" ? "theme-classic" : "";
+}
+function setLcdStyle(s) { lcdStyle = s; render(); }
+
+function applyPreset(name) {
+  modules.forEach(m => { m.enabled = false; m.weight = 1; });
+  const enable = (id, w=1) => { const m = modules.find(x => x.id === id); if (m) { m.enabled = true; m.weight = w; } };
+  if (name === "full") { enable("clock"); enable("cpu"); enable("gpu"); enable("media", 2); enable("weather"); enable("ram"); }
+  if (name === "no_media") { enable("clock"); enable("cpu"); enable("gpu"); enable("weather"); enable("ram"); }
+  if (name === "minimal") { enable("cpu"); enable("gpu"); enable("clock"); enable("ram"); }
+  if (name === "gif_hero") { enable("gif", 2); enable("clock"); enable("cpu"); enable("gpu"); }
+  buildControls(); render();
+}
+
+function moveMod(idx, dir) {
+  const n = idx + dir;
+  if (n < 0 || n >= modules.length) return;
+  [modules[idx], modules[n]] = [modules[n], modules[idx]];
+  buildControls(); render();
+}
+
+function buildControls() {
+  const el = document.getElementById("modList");
+  el.innerHTML = "";
+  modules.forEach((m, i) => {
+    const row = document.createElement("div");
+    row.className = "mod-item";
+    row.innerHTML = `
+      <input type="checkbox" ${m.enabled ? "checked" : ""} onchange="modules[${i}].enabled=this.checked;render()" />
+      <span style="font-family:monospace;font-weight:700;">${m.title}</span>
+      <button onclick="modules[${i}].weight = modules[${i}].weight===1?2:1;buildControls();render()">${m.weight}×</button>
+      <button onclick="moveMod(${i},-1)">▲</button>
+      <button onclick="moveMod(${i},1)">▼</button>
+    `;
+    el.appendChild(row);
+  });
+}
+
+// Algoritmo determinístico Zero-Hole (idêntico ao portado em crates/core/src/lcd_scene.rs)
+function computeAdaptiveRects(mods, W, H) {
+  const active = mods.map((m, i) => ({ m, i })).filter(x => x.m.enabled);
+  const n = active.length;
+  if (n === 0) return [];
+  const M = 12, G = 12, SH = 5;
+  const UW = W - M*2 - SH, UH = H - M*2 - SH;
+  const out = [];
+
+  if (n === 1) {
+    out.push({ i: active[0].i, x:M, y:M, w:UW, h:UH });
+    return out;
+  }
+  if (n === 2) {
+    const sum = active[0].m.weight + active[1].m.weight;
+    const w0 = (UW - G) * (active[0].m.weight / sum);
+    out.push({ i: active[0].i, x:M, y:M, w:w0, h:UH });
+    out.push({ i: active[1].i, x:M+w0+G, y:M, w:UW-G-w0, h:UH });
+    return out;
+  }
+  if (n === 3 && active.some(a => a.m.weight >= 2)) {
+    const heroIdx = active.findIndex(a => a.m.weight >= 2);
+    const hero = active[heroIdx];
+    const others = active.filter((_, idx) => idx !== heroIdx);
+    const leftW = Math.round((UW - G) * 0.52);
+    const rightW = UW - G - leftW;
+    const rh = (UH - G) / 2;
+    out.push({ i: hero.i, x:M, y:M, w:leftW, h:UH });
+    out.push({ i: others[0].i, x:M+leftW+G, y:M, w:rightW, h:rh });
+    out.push({ i: others[1].i, x:M+leftW+G, y:M+rh+G, w:rightW, h:UH-G-rh });
+    return out;
+  }
+  const topCount = Math.ceil(n / 2);
+  const top = active.slice(0, topCount);
+  const bot = active.slice(topCount);
+  const topH = bot.length === 0 ? UH : Math.round((UH - G) * 0.56);
+  const botH = UH - G - topH;
+  const packRow = (row, y, h) => {
+    const sum = row.reduce((s, r) => s + r.m.weight, 0);
+    const availW = UW - G * (row.length - 1);
+    let x = M;
+    row.forEach((r, idx) => {
+      const w = idx === row.length - 1 ? (M + UW - x) : Math.round(availW * (r.m.weight / sum));
+      out.push({ i: r.i, x, y, w, h });
+      x += w + G;
+    });
+  };
+  packRow(top, M, topH);
+  if (bot.length > 0) packRow(bot, M + topH + G, botH);
+  return out;
+}
+
+function drawSegBar(ctx, x, y, w, h, pct, col, pal) {
+  ctx.fillStyle = pal.track;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = pal.border;
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(x, y, w, h);
+  const innerW = w - 8, segW = 14, gap = 3, step = segW + gap;
+  const count = Math.max(1, Math.floor((innerW + gap) / step));
+  const active = Math.round((pct / 100) * count);
+  ctx.fillStyle = col;
+  for (let i = 0; i < active; i++) {
+    ctx.fillRect(x + 4 + i * step, y + 4, segW, h - 8);
+  }
+}
+
+function render() {
+  const canvas = document.getElementById("lcdCanvas");
+  const ctx = canvas.getContext("2d");
+  const pal = PALETTES[lcdStyle];
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, 960, 480);
+
+  const rects = computeAdaptiveRects(modules, 960, 480);
+  rects.forEach(r => {
+    const m = modules[r.i];
+    // Sombra dura 5 px
+    ctx.fillStyle = pal.shadow;
+    ctx.fillRect(r.x + 5, r.y + 5, r.w, r.h);
+    // Corpo
+    ctx.fillStyle = pal.card;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+
+    let bx = r.x + 3, by = r.y + 3, bw = r.w - 6, bh = r.h - 6;
+    if (pal.chrome) {
+      ctx.fillStyle = pal.navy;
+      ctx.fillRect(r.x, r.y, r.w, 30);
+      ctx.fillStyle = pal.border;
+      ctx.fillRect(r.x, r.y + 30, r.w, 3);
+      ctx.fillStyle = pal.title;
+      ctx.font = "bold 15px monospace";
+      ctx.textBaseline = "middle";
+      ctx.fillText(m.title, r.x + 10, r.y + 15);
+      // Mini botões _ □ ×
+      if (r.w >= 170) {
+        ["×","□","_"].forEach((g, bi) => {
+          const bxp = r.x + r.w - 26 - bi * 21;
+          ctx.fillStyle = pal.btn;
+          ctx.fillRect(bxp, r.y + 6, 18, 18);
+          ctx.strokeStyle = pal.border; ctx.lineWidth = 2;
+          ctx.strokeRect(bxp, r.y + 6, 18, 18);
+          ctx.fillStyle = pal.text;
+          ctx.font = "bold 12px monospace";
+          ctx.fillText(g, bxp + 5, r.y + 15);
+        });
+      }
+      by = r.y + 33; bh = r.h - 36;
+    }
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
+
+    // Conteúdo do módulo
+    ctx.textBaseline = "middle";
+    const cx = bx + bw / 2, cy = by + bh / 2;
+    if (m.kind === "clock") {
+      ctx.fillStyle = pal.accent1;
+      ctx.font = `bold ${Math.min(72, Math.max(44, bh * 0.42))}px monospace`;
+      ctx.textAlign = "center";
+      ctx.fillText("06:18", cx, cy - 8);
+    } else if (m.kind === "cpu") {
+      ctx.fillStyle = pal.ok;
+      ctx.font = `bold ${Math.min(76, Math.max(42, bh * 0.44))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText("42°C", cx, by + bh * 0.36);
+      ctx.fillStyle = pal.text; ctx.font = "bold 24px sans-serif";
+      ctx.fillText("USO 12%", cx, by + bh * 0.65);
+      drawSegBar(ctx, bx + 14, by + bh - 34, bw - 28, 22, 12, pal.accent1, pal);
+    } else if (m.kind === "gpu") {
+      ctx.fillStyle = pal.ok;
+      ctx.font = `bold ${Math.min(76, Math.max(42, bh * 0.44))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText("35°C", cx, by + bh * 0.36);
+      ctx.fillStyle = pal.text; ctx.font = "bold 24px sans-serif";
+      ctx.fillText("USO 24%", cx, by + bh * 0.65);
+      drawSegBar(ctx, bx + 14, by + bh - 34, bw - 28, 22, 24, pal.accent2, pal);
+    } else if (m.kind === "media") {
+      ctx.fillStyle = pal.muted; ctx.font = "bold 26px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("SEM MÍDIA", cx, cy);
+    } else if (m.kind === "weather") {
+      ctx.fillStyle = pal.cyan; ctx.font = `bold ${Math.min(58, bh * 0.42)}px sans-serif`; ctx.textAlign = "center";
+      ctx.fillText("24°C", cx, by + bh * 0.42);
+      ctx.fillStyle = pal.text; ctx.font = "bold 20px sans-serif";
+      ctx.fillText("Céu limpo", cx, by + bh * 0.74);
+    } else if (m.kind === "ram") {
+      ctx.fillStyle = pal.accent1; ctx.font = `bold ${Math.min(54, bh * 0.38)}px sans-serif`; ctx.textAlign = "center";
+      ctx.fillText("57%", cx, by + bh * 0.34);
+      ctx.fillStyle = pal.text; ctx.font = "bold 18px sans-serif";
+      ctx.fillText("18.1/32 GB", cx, by + bh * 0.59);
+      drawSegBar(ctx, bx + 14, by + bh - 32, bw - 28, 20, 57, pal.accent1, pal);
+    } else if (m.kind === "disk") {
+      ctx.fillStyle = pal.cyan; ctx.font = "bold 46px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("66%", cx, by + bh * 0.42);
+      drawSegBar(ctx, bx + 14, by + bh - 32, bw - 28, 20, 66, pal.cyan, pal);
+    } else if (m.kind === "gif") {
+      // Grade retro animada + cubo RGB95
+      ctx.fillStyle = "#111"; ctx.fillRect(bx + 8, by + 8, bw - 16, bh - 16);
+      ctx.strokeStyle = pal.accent2; ctx.lineWidth = 1.5;
+      for (let gx = bx + 12; gx < bx + bw - 12; gx += 20) {
+        ctx.beginPath(); ctx.moveTo(gx, by + bh*0.55); ctx.lineTo(gx, by + bh - 12); ctx.stroke();
+      }
+      const sq = Math.min(48, Math.min(bw, bh) * 0.32);
+      const oy = Math.sin(tick * 0.12) * 14;
+      ctx.fillStyle = pal.accent1;
+      ctx.fillRect(cx - sq/2, cy - sq/2 + oy, sq, sq);
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 3;
+      ctx.strokeRect(cx - sq/2, cy - sq/2 + oy, sq, sq);
+    }
+    ctx.textAlign = "left";
+  });
+
+  document.getElementById("metricsInfo").textContent =
+    `Estilo: ${pal.name} • Módulos ativos: ${rects.length} • Grade Zero-Hole (sem espaços vazios)`;
+}
+
+buildControls();
+setUiTheme("beige");
+setInterval(() => { tick++; if (modules.some(m => m.enabled && m.kind === "gif")) render(); }, 120);
+</script>
+</body>
+</html>

@@ -42,6 +42,15 @@ Todos os comandos de controle seguem o envelope binário:
 
 > **Comandos PROIBIDOS no RGB95 (Seção 9):** `0x23` (`setSerialNum`), `0x01` (`restart` salvo recuperação explícita) e qualquer comando de **OTA/firmware**.
 
+### 2.2 Sequência de Handshake (Confirmada em `device.js` e `main.log`)
+1. `deviceClear`: aguarda `500 ms` → envia `[0xFF, 0xD9, 0xFF, 0xD9]` → envia `[0x00, 0x00, 0x00, 0x00]` → aguarda `200 ms`.
+2. `getDeviceInfo` (`0x06`) — modelo real nesta máquina: `TXW818-ST7701S-5.5inch-hor`, fw `3.1`, `960×480`.
+3. `setMotionTimeout` (`0x15`, payload `[0, 3]`).
+4. `setLight` (`0x03`, payload `[brilho]`).
+5. `enter_live_mode`: aguarda `100 ms` → `keepalive` (`0x11`) → aguarda `100 ms`.
+6. Enviar quadros JPEG (limite **`80 KB`** para fw `3.1`).
+7. Para alterar brilho durante o live: `stop` (`0xFF 0xD9 0xFF 0xD9`) → `setLight` → `enter_live_mode` → reenviar último quadro.
+
 ## 3. Envio de Quadros JPEG ao Vivo (Live Stream)
 Cada quadro renderizado (960×480 ou 480×960) é comprimido em **JPEG** e enviado com cabeçalho de tamanho + checksum:
 

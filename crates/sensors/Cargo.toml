@@ -1,0 +1,14 @@
+[package]
+name = "rgb95-sensors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rgb95-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+sysinfo.workspace = true
+nvml-wrapper.workspace = true
+rustfft.workspace = true
+windows.workspace = true

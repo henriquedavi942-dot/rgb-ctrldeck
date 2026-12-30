@@ -1,0 +1,16 @@
+[package]
+name = "rgb95-ram-helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "rgb95-ram-helper"
+path = "src/main.rs"
+
+[dependencies]
+rgb95-core = { path = "../core" }
+rgb95-devices = { path = "../devices" }
+serde.workspace = true
+serde_json.workspace = true
+windows.workspace = true

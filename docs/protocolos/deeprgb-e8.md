@@ -19,7 +19,13 @@
 
 ### 2.1 Consulta de Versão de Firmware
 1. Escrita (65 bytes, padded com `0x00`): `[0x00, 0x02, 0x00, ...]`
-2. Leitura (6 bytes): resposta `[?, ?, maj, min, patch, build]` → formatado como `maj.min.patch.build`.
+2. Leitura (5–6 bytes):
+   - Quando `hidapi` no Windows omite o Report ID `0x00`: `resp[0] == 0x02`, versão em `resp[1]..resp[4]`.
+   - Quando inclui Report ID: `resp[0] == 0x00 && resp[1] == 0x02`, versão em `resp[2]..resp[5]`.
+
+### 2.1b Keepalive (`0x65`)
+- Em modos estáticos (quando nenhum quadro `0x46`/`0x47` é enviado), a controladora retorna ao efeito salvo na memória após ~500 ms.
+- Enviar `[0x00, 0x65, 0x00, ...]` (65 bytes) a cada **450 ms** (referência: OpenRGB `Controllers/DRGBController/DRGBController.cpp`, Zhi Yan, GPL-2.0-or-later).
 
 ### 2.2 Envio de Quadro (Cores dos 8 Canais)
 Cada quadro consiste em **1 pacote de cabeçalho** seguido de **N pacotes de dados**:
@@ -52,7 +58,7 @@ Isso dobra a capacidade por pacote (`42` LEDs/pacote em vez de `21`), reduzindo 
 ## 3. Configuração Ativa Encontrada no SignalRGB (nesta máquina)
 | Canal | Dispositivo / Modelo configurado | LEDs |
 |---|---|---:|
-| Canal 1 | Componente Genérico | 22 |
+| Canal 1 | Componente Genérico (4×22) | 88 |
 | Canal 2 | DeepCool LS AIO Pump | 12 |
 | Canal 3 | Montech AX140 | 24 |
 | Canal 4 | *(vazio)* | 0 |
@@ -60,9 +66,9 @@ Isso dobra a capacidade por pacote (`42` LEDs/pacote em vez de `21`), reduzindo 
 | Canal 6 | Montech AX140 | 24 |
 | Canal 7 | *(vazio)* | 0 |
 | Canal 8 | *(vazio)* | 0 |
-| **Total** | **5 canais ativos** | **106** |
+| **Total** | **5 canais ativos** | **172** |
 
-> Com 106 LEDs em modo RGB888 (`0xBB`): apenas **1 pacote cabeçalho + 6 pacotes de dados = 7 escritas HID de 65 bytes (455 bytes/frame)**! Em 30 FPS isso dá apenas ~13,6 KB/s de tráfego USB.
+> Com 172 LEDs em modo RGB888 (`0xBB`): apenas **1 pacote cabeçalho + 9 pacotes de dados = 10 escritas HID de 65 bytes (650 bytes/frame)**! Em 30 FPS isso dá apenas ~19,5 KB/s de tráfego USB.
 
 ## 4. Limitações de Segurança
 - **Nunca** gravar firmware ou bootloader (para isso usar o DRGBmod oficial).

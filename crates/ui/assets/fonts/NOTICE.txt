@@ -1,0 +1,9 @@
+Fontes embutidas no RGB CtrlDeck (todas sob SIL Open Font License 1.1):
+
+- PixelifySans-Variable.ttf — Pixelify Sans (SIL OFL 1.1, OFL-PixelifySans.txt)
+- IBMPlexSans-Regular.ttf — IBM Plex Sans (SIL OFL 1.1, OFL-IBMPlexSans.txt)
+- ShareTechMono-Regular.ttf — Share Tech Mono (SIL OFL 1.1, OFL-ShareTechMono.txt)
+- Monocraft foi substituída por Faithful 32x.
+- Faithful32xRegular.otf / Faithful32xSemibold.otf — Faithful 32x Font (SIL OFL 1.1, OFL-Faithful32x.txt, https://github.com/Faithful-Resource-Pack/Branding, https://faithfulpack.net)
+
+Nenhuma fonte proprietária da Microsoft ou da Mojang é embutida.

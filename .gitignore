@@ -1,6 +1,8 @@
 # Build artifacts
 /target/
 **/target/
+/dist/
+*.zip
 *.pdb
 
 # Sensitive / local / forbidden files (Section 10)
