@@ -65,7 +65,7 @@ impl TelemetryCollector {
             gpu_history: VecDeque::with_capacity(HISTORY_LEN),
             last_rx_bytes: rx,
             last_tx_bytes: tx,
-            last_sample: None,
+            last_sample: Some(std::time::Instant::now()),
         }
     }
 
@@ -109,8 +109,8 @@ impl TelemetryCollector {
         let d_tx = tx.saturating_sub(self.last_tx_bytes);
         self.last_rx_bytes = rx;
         self.last_tx_bytes = tx;
-        let net_down_mbps = (d_rx as f32 * 8.0) / (dt_s * 1_000_000.0);
-        let net_up_mbps = (d_tx as f32 * 8.0) / (dt_s * 1_000_000.0);
+        let net_down_mbps = net_rate_mbps(d_rx, dt_s);
+        let net_up_mbps = net_rate_mbps(d_tx, dt_s);
 
         let (gpu_usage_pct, gpu_temp_c) = self.read_gpu();
         let cpu_temp_c = self.pawnio.poll_cpu_temp();
@@ -162,11 +162,164 @@ pub fn push_history(buf: &mut VecDeque<f32>, value: f32) {
 }
 
 fn sum_net_bytes(networks: &Networks) -> (u64, u64) {
+    let pairs: Vec<(String, u64, u64)> = networks
+        .list()
+        .iter()
+        .map(|(name, data)| {
+            (
+                name.clone(),
+                data.total_received(),
+                data.total_transmitted(),
+            )
+        })
+        .collect();
+    sum_net_bytes_filtered(&pairs)
+}
+
+/// Indica se o nome da interface representa um loopback (tráfego local, não real).
+fn is_loopback_iface(name: &str) -> bool {
+    let lower = name.trim().to_ascii_lowercase();
+    if lower.is_empty() {
+        return false;
+    }
+    lower == "lo" || lower.starts_with("loopback")
+}
+
+/// Soma rx/tx de pares `(nome, rx, tx)` ignorando interfaces de loopback.
+fn sum_net_bytes_filtered(pairs: &[(String, u64, u64)]) -> (u64, u64) {
     let mut rx = 0u64;
     let mut tx = 0u64;
-    for data in networks.list().values() {
-        rx = rx.saturating_add(data.total_received());
-        tx = tx.saturating_add(data.total_transmitted());
+    for (name, r, t) in pairs {
+        if is_loopback_iface(name) {
+            continue;
+        }
+        rx = rx.saturating_add(*r);
+        tx = tx.saturating_add(*t);
     }
     (rx, tx)
+}
+
+/// Converte um delta de bytes em taxa em Mbps (bits por segundo / 1_000_000).
+///
+/// `dt_s` é o intervalo real entre amostras em segundos; valores inválidos
+/// (NaN/Inf/zero) caem em `1.0` e valores muito pequenos são limitados a `0.1`
+/// para evitar inflar artificialmente a taxa.
+pub fn net_rate_mbps(delta_bytes: u64, dt_s: f32) -> f32 {
+    let dt = if dt_s.is_finite() && dt_s > 0.0 {
+        dt_s.max(0.1)
+    } else {
+        1.0
+    };
+    let rate = (delta_bytes as f64 * 8.0) / (f64::from(dt) * 1_000_000.0);
+    if rate.is_finite() { rate as f32 } else { 0.0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_loopback_iface, net_rate_mbps, sum_net_bytes_filtered};
+
+    fn iface(name: &str, rx: u64, tx: u64) -> (String, u64, u64) {
+        (name.to_string(), rx, tx)
+    }
+
+    #[test]
+    fn loopback_is_ignored() {
+        let pairs = vec![iface("lo", 1_000, 2_000), iface("Ethernet", 500, 300)];
+        assert_eq!(sum_net_bytes_filtered(&pairs), (500, 300));
+    }
+
+    #[test]
+    fn loopback_names_are_detected() {
+        assert!(is_loopback_iface("lo"));
+        assert!(is_loopback_iface("LO"));
+        assert!(is_loopback_iface("Loopback Pseudo-Interface 2"));
+        assert!(!is_loopback_iface("WLAN"));
+        assert!(!is_loopback_iface(""));
+    }
+
+    #[test]
+    fn multiple_interfaces_are_summed() {
+        let pairs = vec![
+            iface("lo", 999, 999),
+            iface("Ethernet", 100, 20),
+            iface("WLAN", 50, 10),
+            iface("Loopback Pseudo-Interface 1", 7, 3),
+        ];
+        assert_eq!(sum_net_bytes_filtered(&pairs), (150, 30));
+    }
+
+    #[test]
+    fn net_rate_scales_with_real_dt() {
+        // 125 MB em 1 s = 1000 Mbps; o mesmo delta em 10 s deve render 100 Mbps.
+        let delta = 125_000_000u64;
+        let one_sec = net_rate_mbps(delta, 1.0);
+        let ten_sec = net_rate_mbps(delta, 10.0);
+        assert!((one_sec - 1000.0).abs() < 1e-3);
+        assert!((ten_sec - one_sec / 10.0).abs() < 1e-3);
+        assert!(ten_sec < one_sec);
+    }
+
+    #[test]
+    fn net_rate_zero_delta_is_zero() {
+        assert_eq!(net_rate_mbps(0, 1.0), 0.0);
+        assert_eq!(net_rate_mbps(0, 7.5), 0.0);
+        assert_eq!(net_rate_mbps(0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn net_rate_invalid_dt_falls_back_to_one_second() {
+        let base = net_rate_mbps(10_000_000, 1.0);
+        assert_eq!(net_rate_mbps(10_000_000, 0.0), base);
+        assert_eq!(net_rate_mbps(10_000_000, -5.0), base);
+        assert_eq!(net_rate_mbps(10_000_000, f32::NAN), base);
+        assert_eq!(net_rate_mbps(10_000_000, f32::INFINITY), base);
+    }
+
+    #[test]
+    fn net_rate_tiny_dt_is_clamped() {
+        // dt abaixo do piso (0.1 s) não deve inflar a taxa além do limite.
+        let clamped = net_rate_mbps(1_000_000, 0.001);
+        assert_eq!(clamped, net_rate_mbps(1_000_000, 0.1));
+    }
+
+    #[test]
+    fn saturates_on_overflow() {
+        let pairs = vec![
+            iface("Ethernet", u64::MAX, 1),
+            iface("WLAN", u64::MAX, u64::MAX),
+        ];
+        assert_eq!(sum_net_bytes_filtered(&pairs), (u64::MAX, u64::MAX));
+    }
+
+    #[test]
+    fn empty_list_is_zero() {
+        let pairs: Vec<(String, u64, u64)> = Vec::new();
+        assert_eq!(sum_net_bytes_filtered(&pairs), (0, 0));
+    }
+
+    #[test]
+    fn rate_scales_with_real_dt() {
+        let delta = 125_000_000u64; // 1 Gbit
+        let one_sec = net_rate_mbps(delta, 1.0);
+        let ten_sec = net_rate_mbps(delta, 10.0);
+        assert!((one_sec - 1000.0).abs() < 1e-3, "dt=1.0 -> {one_sec}");
+        assert!((ten_sec - 100.0).abs() < 1e-3, "dt=10.0 -> {ten_sec}");
+        assert!((ten_sec - one_sec / 10.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn zero_delta_is_zero_rate() {
+        assert_eq!(net_rate_mbps(0, 1.0), 0.0);
+        assert_eq!(net_rate_mbps(0, 30.0), 0.0);
+    }
+
+    #[test]
+    fn invalid_dt_falls_back_to_one_second() {
+        let delta = 125_000_000u64;
+        assert!((net_rate_mbps(delta, 0.0) - 1000.0).abs() < 1e-3);
+        assert!((net_rate_mbps(delta, f32::NAN) - 1000.0).abs() < 1e-3);
+        assert!((net_rate_mbps(delta, -5.0) - 1000.0).abs() < 1e-3);
+        // dt minimo de 0.1s: nunca acima de 80 Gbps
+        assert!(net_rate_mbps(u64::MAX, 0.0001).is_finite());
+    }
 }

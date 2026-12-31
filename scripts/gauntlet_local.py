@@ -32,6 +32,7 @@ BLOCKED_PREFIXES = (
     "crates/devices/src/colorful_mb.rs",
     "crates/ram-helper/",
     "crates/sensor-helper/",
+    "crates/engine/src/local_api.rs",
     "Cargo.toml",
     "Cargo.lock",
 )
@@ -46,6 +47,15 @@ BUILDER_SYS = (
     '{"summary": "resumo curto", "edits": [{"search": "trecho EXATO atual sem números de linha", "replace": "novo trecho"}]}\n'
     "Regras: preserve indentação exata; nunca use `unsafe`; nunca invente APIs inexistentes; "
     "cada `search` deve aparecer exatamente 1 vez no arquivo."
+)
+
+BUILDER_CREATE_SYS = (
+    "Você é o BUILDER de um Gauntlet Loop em Rust criando um NOVO módulo do zero. "
+    "Responda EXCLUSIVAMENTE com um objeto JSON válido (sem texto antes/depois):\n"
+    '{"summary": "resumo curto", "content": "código Rust completo e válido do novo arquivo"}\n'
+    "Regras: mantenha o módulo conciso (~180-320 linhas, sem comentários ou helpers redundantes); "
+    "nunca use `unsafe`; nunca invente dependências fora das listadas; "
+    "use apenas std e crates já presentes no crate alvo; inclua testes unitários `#[cfg(test)] mod tests`."
 )
 
 CRITIC_SYS = (
@@ -153,6 +163,90 @@ def run_cmd(cmd: list[str], cwd: Path, timeout: int = 300) -> tuple[int, str]:
     return proc.returncode, out
 
 
+def count_unsafe_in_code(code: str) -> int:
+    """Conta ocorrências de `unsafe` apenas fora de comentários Rust (`//` e `/* */`)."""
+    out: list[str] = []
+    i = 0
+    n = len(code)
+    block_depth = 0
+    in_line_comment = False
+    in_str = False
+    raw_hashes: int | None = None
+
+    while i < n:
+        ch = code[i]
+        nxt = code[i + 1] if i + 1 < n else ""
+
+        if in_line_comment:
+            if ch == "\n":
+                in_line_comment = False
+                out.append("\n")
+            i += 1
+            continue
+
+        if block_depth > 0:
+            if ch == "/" and nxt == "*":
+                block_depth += 1
+                i += 2
+            elif ch == "*" and nxt == "/":
+                block_depth -= 1
+                i += 2
+            else:
+                if ch == "\n":
+                    out.append("\n")
+                i += 1
+            continue
+
+        if raw_hashes is not None:
+            out.append(ch)
+            if ch == '"' and code[i + 1 : i + 1 + raw_hashes] == "#" * raw_hashes:
+                out.append("#" * raw_hashes)
+                i += 1 + raw_hashes
+                raw_hashes = None
+            else:
+                i += 1
+            continue
+
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(nxt)
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+            continue
+
+        if ch == "/" and nxt == "/":
+            in_line_comment = True
+            i += 2
+            continue
+        if ch == "/" and nxt == "*":
+            block_depth = 1
+            i += 2
+            continue
+        if ch == "r":
+            j = i + 1
+            while j < n and code[j] == "#":
+                j += 1
+            if j < n and code[j] == '"':
+                raw_hashes = j - (i + 1)
+                out.append(code[i : j + 1])
+                i = j + 1
+                continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+            continue
+
+        out.append(ch)
+        i += 1
+
+    return len(UNSAFE_RE.findall("".join(out)))
+
+
 def apply_edits_transactional(target: Path, edits: list[dict]) -> tuple[bool, str]:
     if not edits:
         return False, "Nenhuma edição retornada pelo Builder."
@@ -163,7 +257,7 @@ def apply_edits_transactional(target: Path, edits: list[dict]) -> tuple[bool, st
         replace = edit.get("replace")
         if not isinstance(search, str) or not isinstance(replace, str) or not search:
             return False, f"Edição #{idx} inválida (search/replace devem ser strings não-vazias)."
-        if len(UNSAFE_RE.findall(replace)) > len(UNSAFE_RE.findall(search)):
+        if count_unsafe_in_code(replace) > count_unsafe_in_code(search):
             return False, f"Edição #{idx} bloqueada: uso de `unsafe` é proibido no loop local."
         count = updated.count(search)
         if count == 0:
@@ -193,9 +287,13 @@ def extract_error_excerpt(out: str, limit: int = 80) -> str:
     return "\n".join(selected)
 
 
-def run_quality_gate(repo: Path) -> tuple[bool, str]:
+def run_quality_gate(repo: Path, fmt_files: list[str] | None = None) -> tuple[bool, str]:
+    if fmt_files:
+        fmt_cmd = ["rustfmt", "--edition", "2024", *fmt_files]
+    else:
+        fmt_cmd = ["cargo", "fmt"]
     steps = [
-        (["cargo", "fmt"], "cargo fmt"),
+        (fmt_cmd, "rustfmt" if fmt_files else "cargo fmt"),
         (["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], "clippy"),
         (["cargo", "test", "--workspace", "--", "--quiet"], "cargo test"),
     ]
@@ -207,6 +305,57 @@ def run_quality_gate(repo: Path) -> tuple[bool, str]:
             return False, f"FALHOU em `{label}` (exit {rc}):\n{excerpt}"
         logs.append(f"`{label}`: OK")
     return True, " | ".join(logs)
+
+
+def apply_export_mod(lib_path: Path, mod_name: str) -> tuple[bool, str, str]:
+    """Adiciona `pub mod <mod_name>;` em `lib_path` se ainda não existir.
+
+    Retorna `(ok, msg, original_content)`.
+    """
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", mod_name):
+        return False, f"Nome de módulo inválido: `{mod_name}`.", ""
+    if not lib_path.is_file():
+        return False, f"`lib.rs` não encontrado: {lib_path}", ""
+    original = lib_path.read_text(encoding="utf-8")
+    decl = f"pub mod {mod_name};"
+    if decl in original:
+        return True, f"`{decl}` já exportado.", original
+    lines = original.splitlines(keepends=True)
+    last_mod_idx = -1
+    for idx, line in enumerate(lines):
+        if line.lstrip().startswith("pub mod "):
+            last_mod_idx = idx
+    insert_line = f"{decl}\n"
+    if last_mod_idx >= 0:
+        if not lines[last_mod_idx].endswith("\n"):
+            lines[last_mod_idx] += "\n"
+        lines.insert(last_mod_idx + 1, insert_line)
+    else:
+        lines.append(("\n" if lines and not lines[-1].endswith("\n") else "") + insert_line)
+    lib_path.write_text("".join(lines), encoding="utf-8")
+    return True, f"Adicionado `{decl}` em `{lib_path.name}`.", original
+
+
+def write_new_file_checked(target: Path, content: str) -> tuple[bool, str]:
+    if not isinstance(content, str) or not content.strip():
+        return False, "Campo `content` vazio ou inválido."
+    if count_unsafe_in_code(content) > 0:
+        return False, "Criação bloqueada: uso de `unsafe` é proibido no loop local."
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content if content.endswith("\n") else content + "\n", encoding="utf-8")
+    return True, f"Arquivo criado ({len(content.splitlines())} linhas)."
+
+
+def load_context_doc(repo: Path, context_doc: str | None) -> str:
+    if not context_doc:
+        return ""
+    p = (repo / context_doc).resolve()
+    if not p.is_file() or repo not in p.parents:
+        return ""
+    text = p.read_text(encoding="utf-8")
+    if len(text) > 12000:
+        text = text[:12000] + "\n...[truncado]..."
+    return f"## Referência do Projeto (`{context_doc}`)\n{text}\n\n"
 
 
 def read_exact_slice(target: Path, start_line: int | None, end_line: int | None) -> str:
@@ -282,12 +431,16 @@ def run_task(
     rel_file = task_spec["file"].replace("\\", "/")
     task_text = task_spec["task"]
     rubric = (task_spec.get("rubric") or "").strip() or DEFAULT_RUBRIC
+    create_file = bool(task_spec.get("create_file", False))
+    export_mod = task_spec.get("export_mod")
+    context_doc = task_spec.get("context_doc")
+    context_block = load_context_doc(repo, context_doc)
 
     print(f"\n############################################################")
-    print(f"TAREFA [{tid}] — {aspect} ({rel_file})")
+    print(f"TAREFA [{tid}] — {aspect} ({rel_file}){' [NOVO]' if create_file else ''}")
     print(f"############################################################")
     report_lines.append(f"\n# Tarefa `{tid}` — {aspect}")
-    report_lines.append(f"- **Arquivo:** `{rel_file}`")
+    report_lines.append(f"- **Arquivo:** `{rel_file}`{' (novo módulo)' if create_file else ''}")
 
     if is_blocked_path(rel_file):
         msg = f"BLOQUEADO: `{rel_file}` está na lista de arquivos protegidos."
@@ -295,16 +448,56 @@ def run_task(
         report_lines.append(f"- **Status:** {msg}")
         return {"id": tid, "aspect": aspect, "file": rel_file, "status": "BLOQUEADO", "rounds": 0, "sha": "", "total_tokens": 0}
 
+    lib_path: Path | None = None
+    lib_backup: str | None = None
+    mod_name: str | None = None
+    if export_mod:
+        rel_lib = str(export_mod["lib_file"]).replace("\\", "/")
+        mod_name = str(export_mod["mod_name"]).strip()
+        if is_blocked_path(rel_lib):
+            msg = f"BLOQUEADO: `export_mod.lib_file` `{rel_lib}` está protegido."
+            print(msg, file=sys.stderr)
+            report_lines.append(f"- **Status:** {msg}")
+            return {"id": tid, "aspect": aspect, "file": rel_file, "status": "BLOQUEADO", "rounds": 0, "sha": "", "total_tokens": 0}
+        lib_cand = (repo / rel_lib).resolve()
+        if not lib_cand.is_file() or repo not in lib_cand.parents:
+            msg = f"`export_mod.lib_file` inválido: {lib_cand}"
+            print(msg, file=sys.stderr)
+            report_lines.append(f"- **Status:** {msg}")
+            return {"id": tid, "aspect": aspect, "file": rel_file, "status": "ERRO", "rounds": 0, "sha": "", "total_tokens": 0}
+        lib_path = lib_cand
+        lib_backup = lib_path.read_text(encoding="utf-8")
+
     target = (repo / rel_file).resolve()
-    if not target.is_file() or repo not in target.parents:
+    if repo not in target.parents:
+        msg = f"Arquivo fora do repositório: {target}"
+        print(msg, file=sys.stderr)
+        report_lines.append(f"- **Status:** {msg}")
+        return {"id": tid, "aspect": aspect, "file": rel_file, "status": "ERRO", "rounds": 0, "sha": "", "total_tokens": 0}
+
+    file_existed_originally = target.is_file()
+    if create_file and file_existed_originally:
+        msg = f"PULADO: `{rel_file}` já existe (modo create_file)."
+        print(msg)
+        report_lines.append(f"- **Status:** {msg}")
+        return {"id": tid, "aspect": aspect, "file": rel_file, "status": "PULADO", "rounds": 0, "sha": "", "total_tokens": 0}
+    if not create_file and not file_existed_originally:
         msg = f"Arquivo inválido: {target}"
         print(msg, file=sys.stderr)
         report_lines.append(f"- **Status:** {msg}")
         return {"id": tid, "aspect": aspect, "file": rel_file, "status": "ERRO", "rounds": 0, "sha": "", "total_tokens": 0}
 
-    original_backup = target.read_text(encoding="utf-8")
-    working_base = original_backup
+    original_backup = target.read_text(encoding="utf-8") if file_existed_originally else ""
+    working_base: str | None = original_backup if file_existed_originally else None
     base_has_passing_gate = False
+
+    def restore_all() -> None:
+        if file_existed_originally:
+            target.write_text(original_backup, encoding="utf-8")
+        elif target.exists():
+            target.unlink()
+        if lib_path is not None and lib_backup is not None:
+            lib_path.write_text(lib_backup, encoding="utf-8")
 
     windows: list[tuple[int | None, int | None]] = []
     if task_spec.get("start_line") is not None or task_spec.get("end_line") is not None:
@@ -329,70 +522,119 @@ def run_task(
         print(f"\n=== [{tid}] RODADA {rnd}/{max_rounds} ===")
         report_lines.append(f"\n## [{tid}] Rodada {rnd}")
 
-        # Sempre parte de `working_base` (original ou última versão que PASSOU no Portão).
-        target.write_text(working_base, encoding="utf-8")
+        use_edit_mode = (not create_file) or (working_base is not None)
 
-        if base_has_passing_gate:
-            _, cur_diff = run_cmd(["git", "diff", "--", rel_file], repo)
-            excerpts = []
-            for s, e in windows:
-                e_exp = (e + 60) if e is not None else None
-                label = f"Linhas {s or 1}..{e_exp or 'EOF'}"
-                excerpts.append(f"### {label}\n```rust\n{read_exact_slice(target, s, e_exp)}\n```")
-            code_ctx = (
-                "### `git diff` atual (JÁ PASSA em fmt/clippy/test — refine apenas os pontos do Crítico!)\n"
-                f"```diff\n{cur_diff}\n```\n\n"
-                "### Trechos exatos atuais do arquivo\n" + "\n\n".join(excerpts)
+        if working_base is not None:
+            target.write_text(working_base, encoding="utf-8")
+            if lib_path is not None and mod_name is not None:
+                ok_mod, mod_msg, _ = apply_export_mod(lib_path, mod_name)
+                if not ok_mod:
+                    restore_all()
+                    return {"id": tid, "aspect": aspect, "file": rel_file, "status": "ERRO", "rounds": rnd, "sha": "", "total_tokens": total_tokens}
+        else:
+            if target.exists():
+                target.unlink()
+            if lib_path is not None and lib_backup is not None:
+                lib_path.write_text(lib_backup, encoding="utf-8")
+
+        if use_edit_mode:
+            if base_has_passing_gate:
+                if create_file:
+                    cur_txt = working_base or ""
+                    code_ctx = (
+                        "### Conteúdo atual do novo módulo (JÁ PASSA em fmt/clippy/test — refine apenas os pontos do Crítico!)\n"
+                        f"```rust\n{cur_txt}\n```"
+                    )
+                else:
+                    _, cur_diff = run_cmd(["git", "diff", "--", rel_file], repo)
+                    excerpts = []
+                    for s, e in windows:
+                        e_exp = (e + 60) if e is not None else None
+                        label = f"Linhas {s or 1}..{e_exp or 'EOF'}"
+                        excerpts.append(f"### {label}\n```rust\n{read_exact_slice(target, s, e_exp)}\n```")
+                    code_ctx = (
+                        "### `git diff` atual (JÁ PASSA em fmt/clippy/test — refine apenas os pontos do Crítico!)\n"
+                        f"```diff\n{cur_diff}\n```\n\n"
+                        "### Trechos exatos atuais do arquivo\n" + "\n\n".join(excerpts)
+                    )
+            else:
+                excerpts = []
+                for s, e in windows:
+                    label = f"Linhas {s or 1}..{e or 'EOF'}"
+                    excerpts.append(f"### {label}\n```rust\n{read_exact_slice(target, s, e)}\n```")
+                code_ctx = "\n\n".join(excerpts)
+
+            sys_prompt = BUILDER_SYS
+            user_builder = (
+                f"{context_block}"
+                f"## Tarefa\n{task_text}\n\n"
+                f"## Régua de Qualidade\n{rubric}\n\n"
+                f"## Contexto atual de `{rel_file}`\n{code_ctx}\n"
             )
         else:
-            excerpts = []
-            for s, e in windows:
-                label = f"Linhas {s or 1}..{e or 'EOF'}"
-                excerpts.append(f"### {label}\n```rust\n{read_exact_slice(target, s, e)}\n```")
-            code_ctx = "\n\n".join(excerpts)
-
-        user_builder = (
-            f"## Tarefa\n{task_text}\n\n"
-            f"## Régua de Qualidade\n{rubric}\n\n"
-            f"## Contexto atual de `{rel_file}`\n{code_ctx}\n"
-        )
+            sys_prompt = BUILDER_CREATE_SYS
+            user_builder = (
+                f"{context_block}"
+                f"## Tarefa (CRIAR NOVO ARQUIVO `{rel_file}`)\n{task_text}\n\n"
+                f"## Régua de Qualidade\n{rubric}\n"
+            )
         if feedback:
             user_builder += f"\n## Feedback da rodada anterior (corrija TUDO)\n{feedback}\n"
 
-        print("-> Chamando Builder local...")
+        print(f"-> Chamando Builder local ({'edit' if use_edit_mode else 'create'})...")
         b_usage: dict = {}
         try:
             b_raw, b_usage = call_basalt(
-                url, model, BUILDER_SYS, user_builder,
+                url, model, sys_prompt, user_builder,
                 temperature=0.15, max_tokens=16384,
                 reasoning_effort=reasoning_effort,
             )
             total_tokens += int(b_usage.get("total_tokens", 0))
             b_obj = extract_json_object(b_raw)
-            edits = b_obj.get("edits", [])
             summary = str(b_obj.get("summary", "")).strip()
             summary_final = summary or summary_final
-            print(f"   Builder: {summary} ({len(edits)} edições, tok={b_usage.get('total_tokens', 0)})")
-            report_lines.append(f"- **Builder:** {summary} ({len(edits)} edições, usage=`{b_usage}`)")
+            if use_edit_mode:
+                edits = b_obj.get("edits", [])
+                print(f"   Builder: {summary} ({len(edits)} edições, tok={b_usage.get('total_tokens', 0)})")
+                report_lines.append(f"- **Builder:** {summary} ({len(edits)} edições, usage=`{b_usage}`)")
+                ok_apply, apply_msg = apply_edits_transactional(target, edits)
+            else:
+                new_content = b_obj.get("content", "")
+                ok_apply, apply_msg = write_new_file_checked(target, new_content)
+                print(f"   Builder [create]: {summary} — {apply_msg} (tok={b_usage.get('total_tokens', 0)})")
+                report_lines.append(f"- **Builder [create]:** {summary} — {apply_msg} (usage=`{b_usage}`)")
+                if ok_apply and lib_path is not None and mod_name is not None:
+                    ok_mod, mod_msg, _ = apply_export_mod(lib_path, mod_name)
+                    if not ok_mod:
+                        ok_apply, apply_msg = False, mod_msg
+                    else:
+                        print(f"   Export: {mod_msg}")
         except Exception as exc:
             feedback = f"Erro ao gerar/parsear JSON do Builder (usage={b_usage}): {exc}"
             print(f"   [FALHA] {feedback[:500]}")
             report_lines.append(f"- **Builder ERRO:** `{exc}` (usage=`{b_usage}`)")
             continue
 
-        ok_apply, apply_msg = apply_edits_transactional(target, edits)
         if not ok_apply:
-            feedback = f"Falha ao aplicar edições: {apply_msg}"
+            feedback = f"Falha ao aplicar: {apply_msg}"
             print(f"   [FALHA] {feedback}")
             report_lines.append(f"- **Apply ERRO:** `{apply_msg}`")
             continue
 
-        print("-> Rodando portão determinístico (fmt / clippy / test)...")
-        ok_gate, gate_msg = run_quality_gate(repo)
+        print("-> Rodando portão determinístico (rustfmt / clippy / test)...")
+        fmt_targets = [rel_file]
+        if lib_path is not None:
+            fmt_targets.append(str(lib_path.relative_to(repo)).replace("\\", "/"))
+        ok_gate, gate_msg = run_quality_gate(repo, fmt_targets)
         if not ok_gate:
             feedback = gate_msg
             print(f"   [FALHA] {gate_msg[:400]}")
             report_lines.append(f"- **Portão:** FALHOU\n```\n{gate_msg[:1500]}\n```")
+            if not base_has_passing_gate and target.exists():
+                # Acumula correções parciais (tanto em create quanto em edit) para não oscilar
+                # voltando sempre ao estado da rodada 1. Se todas as rodadas falharem,
+                # `restore_all()` restaura o estado original ao final.
+                working_base = target.read_text(encoding="utf-8")
             continue
         print(f"   Portão OK: {gate_msg}")
         report_lines.append(f"- **Portão:** {gate_msg}")
@@ -401,8 +643,17 @@ def run_task(
         working_base = target.read_text(encoding="utf-8")
         base_has_passing_gate = True
 
-        _, diff_txt = run_cmd(["git", "diff", "--", rel_file], repo)
+        if create_file:
+            diff_txt = f"=== NOVO ARQUIVO: {rel_file} ===\n" + working_base
+            if lib_path is not None:
+                _, lib_diff = run_cmd(["git", "diff", "--", str(lib_path.relative_to(repo)).replace("\\", "/")], repo)
+                if lib_diff.strip():
+                    diff_txt += f"\n\n=== EXPORT ===\n{lib_diff}"
+        else:
+            _, diff_txt = run_cmd(["git", "diff", "--", rel_file], repo)
+
         user_critic = (
+            f"{context_block}"
             f"## Tarefa\n{task_text}\n\n"
             f"## Régua de Qualidade\n{rubric}\n\n"
             f"## Resultado do Portão Automático\n{gate_msg}\n\n"
@@ -441,7 +692,10 @@ def run_task(
         report_lines.append(f"\n- **Resultado `{tid}`:** **APROVADO**")
         if auto_commit:
             short_msg = re.sub(r"\s+", " ", summary_final)[:68]
-            run_cmd(["git", "add", "--", rel_file], repo)
+            add_paths = [rel_file]
+            if lib_path is not None:
+                add_paths.append(str(lib_path.relative_to(repo)).replace("\\", "/"))
+            run_cmd(["git", "add", "--", *add_paths], repo)
             rc, c_out = run_cmd(["git", "commit", "-m", f"gauntlet({tid}): {short_msg}"], repo)
             if rc == 0:
                 _, sha_raw = run_cmd(["git", "rev-parse", "--short", "HEAD"], repo)
@@ -457,9 +711,9 @@ def run_task(
             else:
                 print(f"-> [AVISO] Commit falhou: {c_out[:200]}")
     else:
-        target.write_text(original_backup, encoding="utf-8")
+        restore_all()
         report_lines.append(
-            f"\n- **Resultado `{tid}`:** **REPROVADO** após {max_rounds} rodadas — arquivo restaurado ao original."
+            f"\n- **Resultado `{tid}`:** **REPROVADO** após {max_rounds} rodadas — estado restaurado ao original."
         )
 
     return {

@@ -1,5 +1,10 @@
 //! Aba **Iluminação**: editor completo de efeitos (incluindo todos os 31 parâmetros
 //! 1-para-1 do `5-FILEIRAS-STRIMER`, F1–F5), Gradiente 3 cores, Cor por Carga e Canal individual.
+//!
+//! Nota de organização: o módulo de testes unitários fica no meio do arquivo (junto aos
+//! helpers de Strimer), com itens de UI declarados depois dele. O allow abaixo silencia
+//! apenas esse lint de ordenação, sem alterar nenhuma assinatura pública.
+#![allow(clippy::items_after_test_module)]
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
 use rgb95_core::{
@@ -231,38 +236,209 @@ pub fn draw_lighting_tab(app: &mut Rgb95App, ctx: &egui::Context) {
         });
 }
 
+/// Limite máximo aceito pelos campos de velocidade do protocolo Strimer.
+const STRIMER_SPEED_MAX: f32 = 255.0;
+/// Limite mínimo aceito pelos campos de velocidade do protocolo Strimer.
+const STRIMER_SPEED_MIN: f32 = 0.0;
+
+/// Clamp defensivo: garante valor finito dentro da faixa do protocolo.
+fn clamp_strimer_speed(v: f32) -> f32 {
+    if v.is_finite() {
+        v.clamp(STRIMER_SPEED_MIN, STRIMER_SPEED_MAX)
+    } else {
+        STRIMER_SPEED_MIN
+    }
+}
+
+/// Cópia base imutável dos parâmetros Strimer.
+/// O fator de velocidade nunca é aplicado sobre esta base, evitando
+/// crescimento exponencial acumulado entre chamadas consecutivas.
+fn strimer_base_params(app: &Rgb95App) -> FiveRowsStrimerParams {
+    app.strimer_params.clone()
+}
+
+/// Aplica o fator de velocidade sobre a cópia base e clampada cada campo.
+/// Determinístico: duas chamadas com o mesmo estado produzem params idênticos.
+fn strimer_scaled(base: &FiveRowsStrimerParams, speed: f32) -> FiveRowsStrimerParams {
+    let s = if speed.is_finite() {
+        speed.clamp(0.2, 3.0)
+    } else {
+        1.0
+    };
+    let mut p = base.clone();
+    p.effect_speed1 = clamp_strimer_speed(p.effect_speed1 * s);
+    p.effect_speed2 = clamp_strimer_speed(p.effect_speed2 * s);
+    p.speed = clamp_strimer_speed(p.speed * s);
+    p.speed_cores = clamp_strimer_speed(p.speed_cores * s);
+    p.falling_speed = clamp_strimer_speed(p.falling_speed * s);
+    p
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strimer_scaled_chamada_repetida_e_identica() {
+        let base = FiveRowsStrimerParams::default();
+        let a = strimer_scaled(&base, 3.0);
+        let b = strimer_scaled(&base, 3.0);
+        assert_eq!(a.effect_speed1, b.effect_speed1);
+        assert_eq!(a.effect_speed2, b.effect_speed2);
+        assert_eq!(a.speed, b.speed);
+        assert_eq!(a.speed_cores, b.speed_cores);
+        assert_eq!(a.falling_speed, b.falling_speed);
+        for v in [
+            a.effect_speed1,
+            a.effect_speed2,
+            a.speed,
+            a.speed_cores,
+            a.falling_speed,
+        ] {
+            assert!(v.is_finite());
+            assert!((STRIMER_SPEED_MIN..=STRIMER_SPEED_MAX).contains(&v));
+        }
+        // A base nunca é alterada pelo escalonamento.
+        assert_eq!(base.speed, FiveRowsStrimerParams::default().speed);
+    }
+
+    #[test]
+    fn strimer_scaled_rejeita_valores_nao_finitos() {
+        let base = FiveRowsStrimerParams::default();
+        let nan = strimer_scaled(&base, f32::NAN);
+        assert!(nan.speed.is_finite());
+        assert!(nan.effect_speed1.is_finite());
+        let inf = strimer_scaled(&base, f32::INFINITY);
+        assert!(inf.speed.is_finite());
+        assert!(inf.speed_cores.is_finite());
+    }
+
+    #[test]
+    fn clamp_finite_devolve_minimo_para_nan_e_infinidades() {
+        for v in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(clamp_finite(v, SPEED_MIN, SPEED_MAX), SPEED_MIN);
+            assert_eq!(clamp_finite(v, SENS_MIN, SENS_MAX), SENS_MIN);
+            assert_eq!(
+                clamp_finite(v, AMB_SMOOTH_MIN, AMB_SMOOTH_MAX),
+                AMB_SMOOTH_MIN
+            );
+            assert_eq!(clamp_finite(v, AMB_SAT_MIN, AMB_SAT_MAX), AMB_SAT_MIN);
+        }
+    }
+
+    #[test]
+    fn clamp_finite_limita_valores_fora_do_range() {
+        assert_eq!(clamp_finite(-1.0, SPEED_MIN, SPEED_MAX), SPEED_MIN);
+        assert_eq!(clamp_finite(99.0, SPEED_MIN, SPEED_MAX), SPEED_MAX);
+        assert_eq!(clamp_finite(-5.0, SENS_MIN, SENS_MAX), SENS_MIN);
+        assert_eq!(clamp_finite(50.0, SENS_MIN, SENS_MAX), SENS_MAX);
+        assert_eq!(
+            clamp_finite(-0.5, AMB_SMOOTH_MIN, AMB_SMOOTH_MAX),
+            AMB_SMOOTH_MIN
+        );
+        assert_eq!(
+            clamp_finite(1.5, AMB_SMOOTH_MIN, AMB_SMOOTH_MAX),
+            AMB_SMOOTH_MAX
+        );
+        assert_eq!(clamp_finite(0.1, AMB_SAT_MIN, AMB_SAT_MAX), AMB_SAT_MIN);
+        assert_eq!(clamp_finite(9.0, AMB_SAT_MIN, AMB_SAT_MAX), AMB_SAT_MAX);
+    }
+
+    #[test]
+    fn clamp_finite_preserva_valores_dentro_do_range() {
+        for v in [0.2, 1.0, 2.5, 3.0] {
+            assert_eq!(clamp_finite(v, SPEED_MIN, SPEED_MAX), v);
+        }
+        for v in [0.3, 1.75, 4.0] {
+            assert_eq!(clamp_finite(v, SENS_MIN, SENS_MAX), v);
+        }
+        for v in [0.0, 0.42, 0.95] {
+            assert_eq!(clamp_finite(v, AMB_SMOOTH_MIN, AMB_SMOOTH_MAX), v);
+        }
+        for v in [0.5, 1.3, 2.2] {
+            assert_eq!(clamp_finite(v, AMB_SAT_MIN, AMB_SAT_MAX), v);
+        }
+    }
+
+    #[test]
+    fn campos_sanitizados_sao_sempre_finitos_e_dentro_dos_sliders() {
+        for v in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -1e9, 1e9] {
+            let speed = clamp_finite(v, SPEED_MIN, SPEED_MAX);
+            let sens = clamp_finite(v, SENS_MIN, SENS_MAX);
+            let smooth = clamp_finite(v, AMB_SMOOTH_MIN, AMB_SMOOTH_MAX);
+            let sat = clamp_finite(v, AMB_SAT_MIN, AMB_SAT_MAX);
+            for x in [speed, sens, smooth, sat] {
+                assert!(x.is_finite());
+            }
+            assert!((SPEED_MIN..=SPEED_MAX).contains(&speed));
+            assert!((SENS_MIN..=SENS_MAX).contains(&sens));
+            assert!((AMB_SMOOTH_MIN..=AMB_SMOOTH_MAX).contains(&smooth));
+            assert!((AMB_SAT_MIN..=AMB_SAT_MAX).contains(&sat));
+        }
+    }
+}
+
+/// Limites dos sliders da UI (usados como fronteira de sanitização do IPC).
+const SPEED_MIN: f32 = 0.2;
+const SPEED_MAX: f32 = 3.0;
+const SENS_MIN: f32 = 0.3;
+const SENS_MAX: f32 = 4.0;
+const AMB_SMOOTH_MIN: f32 = 0.0;
+const AMB_SMOOTH_MAX: f32 = 0.95;
+const AMB_SAT_MIN: f32 = 0.5;
+const AMB_SAT_MAX: f32 = 2.2;
+
+/// Sanitiza um valor `f32` para uso em `EffectKind`/`IpcRequest`.
+///
+/// Retorna `min` quando `v` não é finito (NaN, +Inf, -Inf) e, caso contrário,
+/// limita `v` ao intervalo fechado `min..=max`. Função pura e determinística.
+fn clamp_finite(v: f32, min: f32, max: f32) -> f32 {
+    if !v.is_finite() {
+        return min;
+    }
+    if v < min {
+        min
+    } else if v > max {
+        max
+    } else {
+        v
+    }
+}
+
 fn build_effect_for_idx(app: &Rgb95App) -> IpcRequest {
+    // Sanitização defensiva: nenhum campo numérico de `EffectKind` pode receber
+    // NaN/Inf. Os limites seguem exatamente os ranges dos sliders da UI.
+    let speed = clamp_finite(app.speed, SPEED_MIN, SPEED_MAX);
+    let sensitivity = clamp_finite(app.audio_sensitivity, SENS_MIN, SENS_MAX);
+    let smoothing = clamp_finite(app.ambient_smoothing, AMB_SMOOTH_MIN, AMB_SMOOTH_MAX);
+    let saturation = clamp_finite(app.ambient_saturation, AMB_SAT_MIN, AMB_SAT_MAX);
     match app.effect_idx {
         0 | 1 => {
-            let mut params = app.strimer_params.clone();
-            let s = app.speed.clamp(0.2, 3.0);
-            params.effect_speed1 *= s;
-            params.effect_speed2 *= s;
-            params.speed *= s;
-            params.speed_cores *= s;
-            params.falling_speed *= s;
+            // Cópia base imutável: o fator `s` é aplicado apenas sobre a cópia,
+            // nunca sobre `app.strimer_params`, e cada campo é clampado.
+            let base = strimer_base_params(app);
             IpcRequest::SetStrimerParams {
-                params: Box::new(params),
+                params: Box::new(strimer_scaled(&base, app.speed)),
             }
         }
         2 => IpcRequest::SetEffect {
-            effect: EffectKind::Rainbow { speed: app.speed },
+            effect: EffectKind::Rainbow { speed },
         },
         3 => IpcRequest::SetSolid { color: app.color_a },
         4 => IpcRequest::SetEffect {
             effect: EffectKind::Breathing {
                 color: app.color_a,
-                speed: app.speed,
+                speed,
             },
         },
         5 => IpcRequest::SetEffect {
-            effect: EffectKind::Cycle { speed: app.speed },
+            effect: EffectKind::Cycle { speed },
         },
         6 => IpcRequest::SetEffect {
             effect: EffectKind::Wave {
                 color_a: app.color_a,
                 color_b: app.color_b,
-                speed: app.speed,
+                speed,
             },
         },
         7 => IpcRequest::SetEffect {
@@ -270,7 +446,7 @@ fn build_effect_for_idx(app: &Rgb95App) -> IpcRequest {
                 color_a: app.color_a,
                 color_b: app.color_b,
                 color_c: app.color_c,
-                speed: app.speed,
+                speed,
                 reversed: app.gradient_reversed,
             },
         },
@@ -286,26 +462,26 @@ fn build_effect_for_idx(app: &Rgb95App) -> IpcRequest {
             effect: EffectKind::AudioVisualizer {
                 color_low: app.color_a,
                 color_high: app.color_c,
-                sensitivity: app.audio_sensitivity,
+                sensitivity,
             },
         },
         10 => IpcRequest::SetEffect {
             effect: EffectKind::ScreenAmbient {
                 monitor_index: app.ambient_monitor,
-                smoothing: app.ambient_smoothing,
-                saturation: app.ambient_saturation,
+                smoothing,
+                saturation,
             },
         },
         11 => IpcRequest::SetEffect {
             effect: EffectKind::Comet {
                 color: app.color_a,
-                speed: app.speed,
+                speed,
             },
         },
         _ => IpcRequest::SetEffect {
             effect: EffectKind::Twinkle {
                 color: app.color_a,
-                speed: app.speed,
+                speed,
             },
         },
     }
@@ -437,8 +613,62 @@ fn draw_global_inspector(app: &mut Rgb95App, ui: &mut egui::Ui) {
     }
 
     if dirty {
+        // Sanitiza os parâmetros numéricos antes de montar/enviar o efeito:
+        // NaN/Inf viram o valor padrão (mínimo do range da UI) e valores
+        // fora do range são clampados. Valores válidos ficam inalterados.
+        app.speed = sanitize_f32(app.speed, 0.2, 3.0);
+        app.audio_sensitivity = sanitize_f32(app.audio_sensitivity, 0.3, 4.0);
+        app.ambient_smoothing = sanitize_f32(app.ambient_smoothing, 0.0, 0.95);
+        app.ambient_saturation = sanitize_f32(app.ambient_saturation, 0.5, 2.2);
         let req = build_effect_for_idx(app);
         app.send_cmd(&req);
+    }
+}
+
+/// Sanitiza um valor numérico vindo da UI.
+///
+/// - `NaN`, `INFINITY` e `-INFINITY` são substituídos por `min` (valor padrão seguro).
+/// - Valores finitos fora de `[min, max]` são clampados nas bordas.
+/// - Valores já válidos são devolvidos exatamente inalterados.
+pub fn sanitize_f32(v: f32, min: f32, max: f32) -> f32 {
+    if !v.is_finite() {
+        return min;
+    }
+    if v < min {
+        min
+    } else if v > max {
+        max
+    } else {
+        v
+    }
+}
+
+#[cfg(test)]
+mod sanitize_tests {
+    use super::sanitize_f32;
+
+    #[test]
+    fn substitui_nan_e_inf_pelo_padrao() {
+        assert_eq!(sanitize_f32(f32::NAN, 0.2, 3.0), 0.2);
+        assert_eq!(sanitize_f32(f32::INFINITY, 0.2, 3.0), 0.2);
+        assert_eq!(sanitize_f32(f32::NEG_INFINITY, 0.2, 3.0), 0.2);
+    }
+
+    #[test]
+    fn clamp_valores_fora_do_range() {
+        assert_eq!(sanitize_f32(-1.0, 0.2, 3.0), 0.2);
+        assert_eq!(sanitize_f32(999.0, 0.2, 3.0), 3.0);
+        assert_eq!(sanitize_f32(-1.0, 0.0, 100.0), 0.0);
+        assert_eq!(sanitize_f32(999.0, 0.0, 100.0), 100.0);
+    }
+
+    #[test]
+    fn preserva_valores_validos_sem_clamp_indevido() {
+        assert_eq!(sanitize_f32(1.5, 0.2, 3.0), 1.5);
+        assert_eq!(sanitize_f32(0.2, 0.2, 3.0), 0.2);
+        assert_eq!(sanitize_f32(3.0, 0.2, 3.0), 3.0);
+        assert_eq!(sanitize_f32(0.0, 0.0, 100.0), 0.0);
+        assert_eq!(sanitize_f32(100.0, 0.0, 100.0), 100.0);
     }
 }
 
@@ -485,6 +715,10 @@ fn draw_strimer_editor(p: &mut FiveRowsStrimerParams, ui: &mut egui::Ui) -> bool
             .add(egui::Slider::new(&mut p.effect_speed2, 0.0..=100.0).text("Velocidade 2"))
             .changed();
     });
+
+    // Sanitiza as velocidades da Strimer antes de qualquer envio de comando.
+    p.effect_speed1 = sanitize_f32(p.effect_speed1, 0.0, 100.0);
+    p.effect_speed2 = sanitize_f32(p.effect_speed2, 0.0, 100.0);
 
     egui::CollapsingHeader::new("Fileira 3 (Blocos Caindo/Stack)").show(ui, |ui| {
         dirty |= color_edit_rgb(ui, "Fundo:", &mut p.background_color);

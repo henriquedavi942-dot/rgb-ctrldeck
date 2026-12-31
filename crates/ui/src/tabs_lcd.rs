@@ -2,6 +2,10 @@
 //! **16 temas arquiteturais com mini-preview visual**, **drag-and-drop real** para reordenar módulos
 //! e taxa de atualização até **60 Hz**.
 
+// Os helpers de segurança de drag e seus testes unitários ficam juntos no topo;
+// por isso o módulo de testes não pode ser o último item do arquivo.
+#![allow(clippy::items_after_test_module)]
+
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
 use rgb95_core::{
     IpcRequest, LcdColorCalibration, LcdLayerKind, LcdLayoutPreset, LcdMode, LcdRotation, LcdStyle,
@@ -13,7 +17,61 @@ use crate::theme::{
     ButtonStyle, brutal_panel, centered_content, current_palette, title_text, win95_button,
 };
 
+/// Sanitiza o índice de arraste: se estiver fora do intervalo atual de camadas
+/// (preset trocado, camada removida ou release perdido), o arraste é descartado.
+pub fn sanitize_drag_idx(drag_idx: Option<usize>, layers_len: usize) -> Option<usize> {
+    match drag_idx {
+        Some(from) if from < layers_len => Some(from),
+        _ => None,
+    }
+}
+
+/// Troca duas camadas de forma segura: só executa quando `from` e `to` estão
+/// dentro do intervalo. Retorna `true` quando a reordenação foi aplicada.
+pub fn apply_layer_swap<T>(layers: &mut Vec<T>, from: usize, to: usize) -> bool {
+    if from >= layers.len() || to >= layers.len() || from == to {
+        return false;
+    }
+    let item = layers.remove(from);
+    layers.insert(to.min(layers.len()), item);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{apply_layer_swap, sanitize_drag_idx};
+
+    #[test]
+    fn drag_idx_obsoleto_vira_none() {
+        assert_eq!(sanitize_drag_idx(Some(5), 3), None);
+        assert_eq!(sanitize_drag_idx(Some(3), 3), None);
+        assert_eq!(sanitize_drag_idx(Some(2), 3), Some(2));
+        assert_eq!(sanitize_drag_idx(None, 3), None);
+    }
+
+    #[test]
+    fn swap_obsoleto_nao_panic() {
+        let mut layers = vec![1usize, 2, 3];
+        assert!(!apply_layer_swap(&mut layers, 5, 1));
+        assert!(!apply_layer_swap(&mut layers, 1, 9));
+        assert_eq!(layers, vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn swap_valido_reordena() {
+        let mut layers = vec![1usize, 2, 3];
+        assert!(apply_layer_swap(&mut layers, 0, 2));
+        assert_eq!(layers, vec![2, 3, 1]);
+        assert!(!apply_layer_swap(&mut layers, 1, 1));
+    }
+}
+
 pub fn draw_lcd_tab(app: &mut Rgb95App, ctx: &egui::Context) {
+    // Sanitização defensiva no início do frame: qualquer caminho externo que
+    // recrie/reduza `layers` (preset, remoção de camada, release perdido) deixa
+    // o índice obsoleto; aqui ele é invalidado antes de qualquer uso.
+    app.lcd_drag_idx = sanitize_drag_idx(app.lcd_drag_idx, app.lcd_scene.layers.len());
+
     let pal = current_palette(ctx);
 
     egui::CentralPanel::default()
@@ -227,6 +285,18 @@ pub fn draw_lcd_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                     ui.add_space(4.0);
                                 }
 
+                                // Invalida arraste obsoleto (preset trocado, camada removida, etc.)
+                                app.lcd_drag_idx = sanitize_drag_idx(
+                                    app.lcd_drag_idx,
+                                    app.lcd_scene.layers.len(),
+                                );
+                                // `row_rects` tem apenas uma linha por camada renderizada: se for
+                                // menor que a lista de camadas, o índice de arraste não pode ser
+                                // usado para indexar os retângulos nem para o swap (evita pânico).
+                                if app.lcd_drag_idx.is_some_and(|i| i >= row_rects.len()) {
+                                    app.lcd_drag_idx = None;
+                                }
+
                                 // Indicador visual de destino e finalização do drag-and-drop
                                 if let (Some(from), Some(pos)) = (app.lcd_drag_idx, pointer_pos) {
                                     let mut target = from;
@@ -259,9 +329,11 @@ pub fn draw_lcd_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                     app.lcd_drag_idx = None;
                                 }
 
-                                if let Some((from, to)) = swap_req {
-                                    let item = app.lcd_scene.layers.remove(from);
-                                    app.lcd_scene.layers.insert(to, item);
+                                if let Some((from, to)) = swap_req
+                                    && from < app.lcd_scene.layers.len()
+                                    && to < app.lcd_scene.layers.len()
+                                    && apply_layer_swap(&mut app.lcd_scene.layers, from, to)
+                                {
                                     changed = true;
                                 }
 
@@ -294,6 +366,10 @@ pub fn draw_lcd_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                         if win95_button(ui, preset.label_pt(), st).clicked() {
                                             app.lcd_scene.preset = preset;
                                             app.lcd_scene.layers = preset.build_layers();
+                                            // Trocar de preset reconstrói as camadas: o arraste
+                                            // em andamento é sempre descartado, mesmo que o novo
+                                            // preset tenha o mesmo número (ou mais) de itens.
+                                            app.lcd_drag_idx = None;
                                             changed = true;
                                         }
                                     }

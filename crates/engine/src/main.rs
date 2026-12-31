@@ -36,12 +36,33 @@ fn main() {
 
     let state = Arc::new(EngineState::new(mock_mode, config.clone()));
     if config.local_api_enabled {
-        let _ = state.sync_local_api(
-            true,
-            config.local_api_port,
-            config.local_api_token,
-            Arc::clone(&logger),
-        );
+        match validate_local_api(config.local_api_port, &config.local_api_token) {
+            Ok(()) => match state.sync_local_api(
+                true,
+                config.local_api_port,
+                config.local_api_token,
+                Arc::clone(&logger),
+            ) {
+                Ok(_) => logger.log(
+                    "INFO",
+                    &format!("API local iniciada na porta {}", config.local_api_port),
+                ),
+                Err(erro) => logger.log(
+                    "WARN",
+                    &format!(
+                        "API local não iniciada na porta {}: {erro}",
+                        config.local_api_port
+                    ),
+                ),
+            },
+            Err(motivo) => logger.log(
+                "WARN",
+                &format!(
+                    "API local não iniciada na porta {}: configuração inválida — {motivo}",
+                    config.local_api_port
+                ),
+            ),
+        }
     }
     let stop_flag = Arc::new(AtomicBool::new(false));
     let tray_hwnd = Arc::new(AtomicUsize::new(0));
@@ -127,4 +148,65 @@ fn main() {
     let _ = ram_handle.join();
     let _ = auto_handle.join();
     logger.log("INFO", "rgb95-engine encerrado");
+}
+
+/// Valida as configurações da API local antes de iniciar o servidor.
+///
+/// Regras (função pura, sem IO):
+/// - `port` deve estar entre `1` e `65535`; a porta `0` é reservada para
+///   atribuição efêmera pelo sistema e o log "iniciada na porta 0" seria enganoso;
+/// - `token` não pode ser vazio nem composto apenas de espaços em branco.
+///
+/// Retorna `Ok(())` quando a configuração é utilizável ou uma descrição do
+/// motivo da rejeição, para ser registrada como WARN em PT-BR.
+pub fn validate_local_api(port: u16, token: &str) -> Result<(), String> {
+    if port == 0 {
+        return Err(
+            "porta 0 é inválida (0 significa porta efêmera); informe um valor entre 1 e 65535"
+                .to_string(),
+        );
+    }
+    if token.trim().is_empty() {
+        return Err("token da API local vazio ou composto apenas por espaços".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_local_api;
+
+    #[test]
+    fn token_vazio_rejeita() {
+        let erro = validate_local_api(8080, "").expect_err("token vazio deve falhar");
+        assert!(erro.contains("token"));
+    }
+
+    #[test]
+    fn token_apenas_espaços_rejeita() {
+        let erro = validate_local_api(8080, "   \t ").expect_err("token só espaços deve falhar");
+        assert!(erro.contains("token"));
+    }
+
+    #[test]
+    fn porta_zero_rejeita() {
+        let erro = validate_local_api(0, "segredo").expect_err("porta 0 deve falhar");
+        assert!(erro.contains("porta 0"));
+    }
+
+    #[test]
+    fn porta_valida_com_token_valido_aceita() {
+        assert!(validate_local_api(8080, "segredo").is_ok());
+    }
+
+    #[test]
+    fn limites_de_porta_aceitos() {
+        assert!(validate_local_api(1, "segredo").is_ok());
+        assert!(validate_local_api(65535, "segredo").is_ok());
+    }
+
+    #[test]
+    fn porta_invalida_e_token_invalido_combinados() {
+        assert!(validate_local_api(0, "  ").is_err());
+    }
 }

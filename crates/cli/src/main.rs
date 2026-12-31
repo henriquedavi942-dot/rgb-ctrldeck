@@ -117,6 +117,102 @@ fn classify_meta_arg(arg: &str) -> Option<&'static str> {
     }
 }
 
+/// Valida um valor de brilho (0..=100) vindo da linha de comando.
+///
+/// Rejeita valores não numéricos e qualquer número acima de 100.
+fn parse_brightness(raw: &str) -> Result<u8, String> {
+    let value: u16 = raw.parse().map_err(|_| {
+        format!("Brilho inválido: '{raw}' (informe um número inteiro entre 0 e 100)")
+    })?;
+    if value > 100 {
+        return Err(format!(
+            "Brilho {value} fora do intervalo permitido (0..100)"
+        ));
+    }
+    Ok(value as u8)
+}
+
+/// Valida o índice de canal (1..=8) vindo da linha de comando.
+fn parse_channel(raw: &str) -> Result<u8, String> {
+    let value: u16 = raw
+        .parse()
+        .map_err(|_| format!("Canal inválido: '{raw}' (informe um número inteiro entre 1 e 8)"))?;
+    if value == 0 || value > 8 {
+        return Err(format!("Canal {value} fora do intervalo permitido (1..8)"));
+    }
+    Ok(value as u8)
+}
+
+/// Valida a velocidade de um efeito. `None` usa o padrão `1.0`.
+///
+/// Rejeita valores não numéricos e não finitos (`nan`, `inf`).
+fn parse_speed(raw: Option<&str>) -> Result<f32, String> {
+    let Some(raw) = raw else {
+        return Ok(1.0);
+    };
+    let value: f32 = raw
+        .parse()
+        .map_err(|_| format!("Velocidade inválida: '{raw}' (informe um número, ex.: 1.0)"))?;
+    if !value.is_finite() {
+        return Err(format!(
+            "Velocidade inválida: '{raw}' (não é um número finito)"
+        ));
+    }
+    Ok(value)
+}
+
+#[cfg(test)]
+mod tests_args {
+    use super::*;
+
+    #[test]
+    fn brightness_aceita_limites_validos() {
+        assert_eq!(parse_brightness("0").unwrap(), 0);
+        assert_eq!(parse_brightness("1").unwrap(), 1);
+        assert_eq!(parse_brightness("100").unwrap(), 100);
+    }
+
+    #[test]
+    fn brightness_rejeita_fora_do_intervalo() {
+        assert!(parse_brightness("101").is_err());
+        assert!(parse_brightness("200").is_err());
+        assert!(parse_brightness("255").is_err());
+        assert!(parse_brightness("abc").is_err());
+        assert!(parse_brightness("-1").is_err());
+        assert!(parse_brightness("").is_err());
+    }
+
+    #[test]
+    fn channel_aceita_limites_validos() {
+        assert_eq!(parse_channel("1").unwrap(), 1);
+        assert_eq!(parse_channel("8").unwrap(), 8);
+    }
+
+    #[test]
+    fn channel_rejeita_zero_e_acima_de_oito() {
+        assert!(parse_channel("0").is_err());
+        assert!(parse_channel("9").is_err());
+        assert!(parse_channel("255").is_err());
+        assert!(parse_channel("abc").is_err());
+        assert!(parse_channel("").is_err());
+    }
+
+    #[test]
+    fn speed_aceita_valores_finitos() {
+        assert_eq!(parse_speed(None).unwrap(), 1.0);
+        assert_eq!(parse_speed(Some("0.5")).unwrap(), 0.5);
+        assert_eq!(parse_speed(Some("2")).unwrap(), 2.0);
+    }
+
+    #[test]
+    fn speed_rejeita_valores_nao_finitos() {
+        assert!(parse_speed(Some("nan")).is_err());
+        assert!(parse_speed(Some("inf")).is_err());
+        assert!(parse_speed(Some("-inf")).is_err());
+        assert!(parse_speed(Some("abc")).is_err());
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
@@ -149,11 +245,10 @@ fn main() {
             .and_then(|h| Rgb::from_hex(h))
             .map(|color| Some(IpcRequest::SetSolid { color })),
         "channel" => (|| {
-            let ch: u8 = args
-                .get(1)
-                .ok_or_else(|| "Informe o canal (1..8)".to_string())?
-                .parse()
-                .map_err(|_| "Canal deve ser um número de 1 a 8".to_string())?;
+            let ch: u8 = parse_channel(
+                args.get(1)
+                    .ok_or_else(|| "Informe o canal (1..8)".to_string())?,
+            )?;
             let color = Rgb::from_hex(
                 args.get(2)
                     .ok_or_else(|| "Informe a cor hex (#RRGGBB)".to_string())?,
@@ -163,7 +258,7 @@ fn main() {
         "brightness" => args
             .get(1)
             .ok_or_else(|| "Informe o brilho (0..100)".to_string())
-            .and_then(|v| v.parse::<u8>().map_err(|_| "Brilho inválido".to_string()))
+            .and_then(|v| parse_brightness(v))
             .map(|value| Some(IpcRequest::SetBrightness { value })),
         "fps" => args
             .get(1)
@@ -198,6 +293,15 @@ fn main() {
         "lcd-gif" => args
             .get(1)
             .ok_or_else(|| "Informe o caminho do arquivo .gif".to_string())
+            .and_then(|p| {
+                if !p.to_ascii_lowercase().ends_with(".gif") {
+                    return Err("Esperado um arquivo .gif".to_string());
+                }
+                if !std::path::Path::new(p).is_file() {
+                    return Err(format!("Arquivo não encontrado: {p}"));
+                }
+                Ok(p.clone())
+            })
             .map(|p| {
                 let mut scene = LcdSceneConfig::load_or_default(&LcdSceneConfig::default_path());
                 scene.mode = LcdMode::AnimatedGif { path: p.clone() };
@@ -208,6 +312,16 @@ fn main() {
         "lcd-mjpeg" => args
             .get(1)
             .ok_or_else(|| "Informe o caminho do arquivo .mjpeg".to_string())
+            .and_then(|p| {
+                let lower = p.to_ascii_lowercase();
+                if !(lower.ends_with(".mjpeg") || lower.ends_with(".mj2")) {
+                    return Err("Esperado um arquivo .mjpeg".to_string());
+                }
+                if !std::path::Path::new(p).is_file() {
+                    return Err(format!("Arquivo não encontrado: {p}"));
+                }
+                Ok(p.clone())
+            })
             .map(|p| {
                 let mut scene = LcdSceneConfig::load_or_default(&LcdSceneConfig::default_path());
                 scene.mode = LcdMode::MjpegVideo { path: p.clone() };
@@ -218,18 +332,38 @@ fn main() {
         "lcd-brightness" => args
             .get(1)
             .ok_or_else(|| "Informe o brilho do LCD (0..100)".to_string())
-            .and_then(|v| v.parse::<u8>().map_err(|_| "Brilho inválido".to_string()))
+            .and_then(|v| parse_brightness(v))
             .map(|value| Some(IpcRequest::SetLcdBrightness { value })),
         "lcd-image" => args
             .get(1)
             .ok_or_else(|| "Informe o caminho da imagem".to_string())
+            .and_then(|p| {
+                let lower = p.to_ascii_lowercase();
+                let ok_ext = [".png", ".jpg", ".jpeg", ".bmp", ".gif"]
+                    .iter()
+                    .any(|ext| lower.ends_with(ext));
+                if !ok_ext {
+                    return Err(
+                        "Esperado um arquivo de imagem (.png, .jpg, .jpeg, .bmp ou .gif)"
+                            .to_string(),
+                    );
+                }
+                if !std::path::Path::new(p).is_file() {
+                    return Err(format!("Arquivo não encontrado: {p}"));
+                }
+                Ok(p.clone())
+            })
             .map(|p| Some(IpcRequest::SetLcdImage { path: p.clone() })),
         "effect" => (|| {
             let name = args
                 .get(1)
                 .ok_or_else(|| "Informe o efeito".to_string())?
                 .as_str();
-            let speed: f32 = args.get(2).map(|s| s.parse().unwrap_or(1.0)).unwrap_or(1.0);
+            if name == "strimer" {
+                let preset = args.get(2).cloned();
+                return Ok(Some(IpcRequest::SetStrimer { preset }));
+            }
+            let speed: f32 = parse_speed(args.get(2).map(|s| s.as_str()))?;
             let effect = match name {
                 "solid" => EffectKind::Solid {
                     color: Rgb::new(0xFF, 0xD4, 0x00),
@@ -253,10 +387,6 @@ fn main() {
                     color: Rgb::new(0xFF, 0xD4, 0x00),
                     speed,
                 },
-                "strimer" => {
-                    let preset = args.get(2).cloned();
-                    return Ok(Some(IpcRequest::SetStrimer { preset }));
-                }
                 other => return Err(format!("Efeito desconhecido: {other}")),
             };
             Ok(Some(IpcRequest::SetEffect { effect }))

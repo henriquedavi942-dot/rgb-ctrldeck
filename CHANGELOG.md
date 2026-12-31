@@ -2,6 +2,29 @@
 
 Todas as mudanças relevantes do projeto são documentadas neste arquivo.
 
+## [1.2.0] — 2026-12-31
+
+Base do **Hub Universal de Customização** + 86 melhorias do Gauntlet Loop (`qwen4` local + revisão completa na nuvem por **Código**, **Design** e **Guardião**). Zero alterações nos drivers físicos já validados.
+
+### Novos Módulos do Hub Universal (`rgb95-core` e `rgb95-devices`, modo simulado)
+- **Ordem de Cor & Gama (`crates/core/src/color.rs`):** `ColorOrder` (`Rgb`, `Grb`, `Bgr`, `Brg`, `Rbg`, `Gbr`), `Rgb::to_ordered_bytes` e `Rgb::apply_gamma` (`NaN`/`Inf`-safe).
+- **Abstração de Dispositivos (`crates/core/src/device_hub.rs`):** trait `UniversalDevice`, `DeviceKind`, `DeviceZone`, `DeviceCapabilities`, `DeviceDescriptor` e `MockUniversalDevice`.
+- **Biblioteca de Componentes 2D (`crates/core/src/component_library.rs`):** 9 presets reutilizáveis estilo SignalRGB (`Fan12`/`16`/`24`, `Strip30`/`60`, `RamDdr5`, `GpuBar`, `AioBlock`, `Matrix8x8`).
+- **WLED UDP Realtime & DDP (`crates/devices/src/wled_udp.rs`):** codecs puros WARLS/DRGB/DRGBW/DNRGB (porta `21324`) e DDP (porta `4048`) com `MockUdpTransport` e validação de teto UDP.
+- **OpenRGB SDK (`crates/devices/src/openrgb_protocol.rs`):** codec puro do cabeçalho `"ORGB"` (16 bytes LE, porta `6742`), `UpdateLeds`, `UpdateSingleLed` e `SetClientName`.
+- **Art-Net 4 `ArtDmx` (`crates/devices/src/artnet_dmx.rs`):** codec multi-universo (`170` LEDs RGB/universo, porta `6454`, OpCode `0x5000` LE, ProtVer `14` BE).
+- **Pilha de Camadas estilo Artemis (`crates/core/src/layer_stack.rs`):** `Normal`, `Add`, `Multiply`, `Screen`, `Max`, opacidade e condições por telemetria.
+- **Biblioteca de Efeitos Extras (`crates/core/src/effects_library.rs`):** `FirePalette`, `MeteorRain`, `Plasma2D`, `Starfield` e `ThermalAlert`.
+- **Pacote Portátil `.rgbdeck.json` (`crates/core/src/profile_bundle.rs`):** `ProfileBundleV1` com validação de schema (`v1`), limite `2 MiB`, `layout.validate()` e sanitização completa de `lcd_scene`.
+- **Configuração de Rede (`crates/core/src/network_devices.rs`):** `WledTarget`, `OpenRgbTarget`, `ArtNetTarget` e validação estrita sem abrir sockets.
+
+### Segurança, Robustez e Qualidade
+- **API Local CSPRNG fail-closed (`crates/engine/src/local_api.rs`, `worker.rs`):** `generate_token()` agora usa **Windows CNG `BCryptGenRandom(BCRYPT_USE_SYSTEM_PREFERRED_RNG)`** (e `/dev/urandom` em sistemas não-Windows), falhando fechado (`Result<String, String>`) sem ativar a API em caso de erro. `sync_local_api` valida porta/token e evita reinício duplo no boot.
+- **Preservação de canais vazios (`crates/core/src/config.rs`):** `EngineConfig::sanitize` mantém canais ARGB vazios (`led_count == 0`, ex.: `4/7/8` na E8 F), protegendo apenas `total_leds() == 0`.
+- **Hardening de borda e UX:** sanitização de `NaN`/`Inf` em efeitos/Strimer/calibração LCD, validação de `layout.json` e `led_mapping`, proteção de índice de drag em `tabs_lcd.rs`, sliders Strimer sem multiplicação acumulativa em `tabs_lighting.rs`, sanitização de linhas de log (`logger.rs`), proteção de mídia/taxa de rede (`sensors/{media,system}.rs`) e validações estritas no CLI.
+- **Ferramental:** `docs/UNIVERSAL_HUB_ROADMAP.md`, `scripts/gauntlet_autonomous.py` e `scripts/gauntlet_hub_loop.py` + `scripts/gauntlet_local.py` evoluído (`create_file`, `export_mod`, `count_unsafe_in_code`, acumulação de rascunhos).
+- **Testes:** **`397/397`** testes passando (de `89` na `v1.1.0` para `397` na `v1.2.0`), `cargo fmt` e `clippy --workspace --all-targets -- -D warnings` limpos.
+
 ## [1.1.0] — 2026-12-30
 
 Rodada de endurecimento, segurança, UX e cobertura de testes produzida pelas Baterias 1 e 2 do Gauntlet Loop (`qwen4` local + revisão obrigatória Código/Guardião nos trechos `unsafe` Win32).

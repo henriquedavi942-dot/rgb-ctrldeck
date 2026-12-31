@@ -1905,7 +1905,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-cli"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "rgb95-core",
  "rgb95-devices",
@@ -1914,7 +1914,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1922,7 +1922,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-devices"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "ab_glyph",
  "hidapi",
@@ -1938,7 +1938,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-engine"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "image",
  "rgb95-core",
@@ -1951,7 +1951,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-import"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "rgb95-core",
  "serde",
@@ -1961,7 +1961,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-ram-helper"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "rgb95-core",
  "rgb95-devices",
@@ -1972,7 +1972,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-sensor-helper"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1981,7 +1981,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-sensors"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "nvml-wrapper",
  "rgb95-core",
@@ -1994,7 +1994,7 @@ dependencies = [
 
 [[package]]
 name = "rgb95-ui"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "eframe",
  "image",

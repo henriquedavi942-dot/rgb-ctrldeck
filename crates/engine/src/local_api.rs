@@ -260,52 +260,191 @@ fn route_request(
     }
 }
 
-fn apply_gsi_state(val: &serde_json::Value, state: &Arc<EngineState>) {
+/// Interpreta um payload de Game State Integration (CS2/Dota 2) e devolve o efeito
+/// correspondente, se houver algum. Puro e determinístico (sem I/O).
+///
+/// - `flashed`: flag real do CS2 (0/1). Qualquer valor > 0 dispara branco.
+/// - `health`: aceito como inteiro OU float (`as_f64`), validado em `0.0..=100.0`.
+/// - Valores fora do intervalo ou ausentes não alteram o estado.
+fn gsi_effect(val: &serde_json::Value) -> Option<EffectKind> {
     let flashed = val
         .pointer("/player/state/flashed")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0);
-    let health = val
-        .pointer("/player/state/health")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(100);
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
+    let health = val.pointer("/player/state/health").and_then(|v| v.as_f64());
     let bomb = val
         .pointer("/round/bomb")
         .and_then(|v| v.as_str())
         .unwrap_or("");
 
-    if flashed > 100 {
-        state.set_effect(EffectKind::Solid { color: Rgb::WHITE });
-    } else if health < 25 {
-        state.set_effect(EffectKind::Breathing {
+    if flashed.is_finite() && flashed > 0.0 {
+        return Some(EffectKind::Solid { color: Rgb::WHITE });
+    }
+    if let Some(h) = health
+        && h.is_finite()
+        && (0.0..=100.0).contains(&h)
+        && h < 25.0
+    {
+        return Some(EffectKind::Breathing {
             color: Rgb::new(255, 20, 20),
             speed: 2.0,
         });
-    } else if bomb == "planted" {
-        state.set_effect(EffectKind::Breathing {
+    }
+    if bomb == "planted" {
+        return Some(EffectKind::Breathing {
             color: Rgb::new(255, 160, 0),
             speed: 1.8,
         });
     }
+    None
 }
 
-/// Gera token hexadecimal pseudo-aleatório de 32 caracteres sem dependências externas.
-pub fn generate_token() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let pid = u128::from(std::process::id());
-    let mut x = nanos ^ (pid << 64) ^ 0x9E37_79B9_7F4A_7C15_F39C_C060_5CED_C834;
+fn apply_gsi_state(val: &serde_json::Value, state: &Arc<EngineState>) {
+    if let Some(effect) = gsi_effect(val) {
+        state.set_effect(effect);
+    }
+}
+
+#[cfg(test)]
+mod gsi_tests {
+    use super::gsi_effect;
+    use rgb95_core::EffectKind;
+
+    #[test]
+    fn flashed_flag_cs2_dispara_branco() {
+        let v = serde_json::json!({"player":{"state":{"flashed":1,"health":18}}});
+        let e = gsi_effect(&v).expect("flashed=1 deve disparar efeito");
+        assert!(matches!(e, EffectKind::Solid { .. }));
+    }
+
+    #[test]
+    fn flashed_zero_nao_dispara() {
+        let v = serde_json::json!({"player":{"state":{"flashed":0,"health":80}}});
+        assert!(gsi_effect(&v).is_none());
+    }
+
+    #[test]
+    fn health_float_e_int_disparam_breathing() {
+        let f = serde_json::json!({"player":{"state":{"flashed":0,"health":18.0}}});
+        let i = serde_json::json!({"player":{"state":{"flashed":0,"health":18}}});
+        assert!(matches!(gsi_effect(&f), Some(EffectKind::Breathing { .. })));
+        assert!(matches!(gsi_effect(&i), Some(EffectKind::Breathing { .. })));
+    }
+
+    #[test]
+    fn health_ausente_ou_fora_do_intervalo_nao_muda_nada() {
+        let ausente = serde_json::json!({"player":{"state":{"flashed":0}}});
+        let alto = serde_json::json!({"player":{"state":{"flashed":0,"health":150}}});
+        let negativo = serde_json::json!({"player":{"state":{"flashed":0,"health":-5}}});
+        assert!(gsi_effect(&ausente).is_none());
+        assert!(gsi_effect(&alto).is_none());
+        assert!(gsi_effect(&negativo).is_none());
+    }
+
+    #[test]
+    fn bomba_plantada_dispara_breathing_laranja() {
+        let v = serde_json::json!({
+            "player":{"state":{"flashed":0,"health":70}},
+            "round":{"bomb":"planted"}
+        });
+        assert!(matches!(gsi_effect(&v), Some(EffectKind::Breathing { .. })));
+    }
+
+    #[test]
+    fn token_tem_32_chars_hex_minúsculo_e_e_unico() {
+        let a = super::generate_token().expect("CSPRNG do SO");
+        let b = super::generate_token().expect("CSPRNG do SO");
+        for t in [&a, &b] {
+            assert_eq!(t.chars().count(), 32, "token deve ter 32 caracteres");
+            assert!(
+                t.chars()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+                "token deve conter apenas hex minúsculo: {t}"
+            );
+        }
+        assert_ne!(
+            a, b,
+            "duas chamadas consecutivas devem gerar tokens diferentes"
+        );
+    }
+
+    #[test]
+    fn hex_encode_puro_produz_32_chars_hex_de_entrada_conhecida() {
+        let seed = [
+            0x00u8, 0x0F, 0xA1, 0xFF, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0,
+            0xB0, 0xC3,
+        ];
+        let token = super::hex_encode(&seed);
+        assert_eq!(token, "000fa1ff102030405060708090a0b0c3");
+        assert_eq!(token.chars().count(), 32);
+        assert!(
+            token
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+            "hex_encode deve produzir apenas hex minúsculo: {token}"
+        );
+        assert_eq!(
+            token,
+            super::hex_encode(&seed),
+            "hex_encode deve ser determinístico"
+        );
+    }
+}
+
+/// Lê exatamente 16 bytes criptográficos do CSPRNG do Windows (CNG `BCryptGenRandom`).
+#[cfg(windows)]
+fn read_entropy(seed: &mut [u8; 16]) -> Result<(), String> {
+    use windows::Win32::Security::Cryptography::{
+        BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
+    };
+    // SAFETY: `seed` é um slice mutável válido de 16 bytes em memória gravável e
+    // `BCRYPT_USE_SYSTEM_PREFERRED_RNG` não requer handle de algoritmo (`None`).
+    let status = unsafe { BCryptGenRandom(None, seed, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+    if status.is_ok() {
+        Ok(())
+    } else {
+        Err(format!(
+            "BCryptGenRandom falhou com NTSTATUS {:?}",
+            status.0
+        ))
+    }
+}
+
+/// Lê exatamente 16 bytes criptográficos de `/dev/urandom` em sistemas não-Windows.
+#[cfg(not(windows))]
+fn read_entropy(seed: &mut [u8; 16]) -> Result<(), String> {
+    use std::io::Read;
+    let mut file = std::fs::File::open("/dev/urandom")
+        .map_err(|e| format!("Falha ao abrir /dev/urandom: {e}"))?;
+    file.read_exact(seed)
+        .map_err(|e| format!("Falha ao ler /dev/urandom: {e}"))
+}
+
+/// Tabela de dígitos hex minúsculos usada na codificação do token.
+const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
+
+/// Codifica 16 bytes em exatamente 32 caracteres hex minúsculos.
+///
+/// Função pura e determinística: mesma entrada sempre produz a mesma saída,
+/// sem tocar em relógio, PID ou qualquer estado global.
+fn hex_encode(seed: &[u8; 16]) -> String {
     let mut out = String::with_capacity(32);
-    for _ in 0..2 {
-        x = x
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        out.push_str(&format!("{:016x}", (x >> 64) as u64));
+    for byte in seed {
+        out.push(HEX_LOWER[(byte >> 4) as usize] as char);
+        out.push(HEX_LOWER[(byte & 0x0F) as usize] as char);
     }
     out
+}
+
+/// Gera token hexadecimal de 32 caracteres a partir de 16 bytes do CSPRNG do SO.
+///
+/// No Windows usa CNG (`BCryptGenRandom` com `BCRYPT_USE_SYSTEM_PREFERRED_RNG`);
+/// em outras plataformas usa `/dev/urandom`. Falha fechado (retorna `Err`) se a
+/// fonte de entropia do SO não responder — nunca cai em gerador previsível.
+pub fn generate_token() -> Result<String, String> {
+    let mut seed = [0u8; 16];
+    read_entropy(&mut seed)?;
+    Ok(hex_encode(&seed))
 }
 
 #[cfg(test)]

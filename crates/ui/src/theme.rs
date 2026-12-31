@@ -1,5 +1,10 @@
 //! Tema neo-brutalista + Windows 95/98 (Clássico 95 e Escuro Suave padrão)
 //! com fontes OFL embutidas (`Pixelify Sans` e `IBM Plex Sans`).
+//!
+//! O módulo de testes unitários de `UiThemeMode` fica no meio do arquivo
+//! (logo após o `impl`), por isso a lint `items_after_test_module` é
+//! suprimida aqui em vez de reordenar todo o resto do módulo.
+#![allow(clippy::items_after_test_module)]
 
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, RichText, Sense, Stroke,
@@ -53,15 +58,55 @@ impl UiThemeMode {
         }
     }
 
-    pub fn prefs_path() -> std::path::PathBuf {
-        let base = std::env::var_os("LOCALAPPDATA")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from("."));
-        base.join("RGB95").join("ui_prefs.json")
+    /// Diretório base de configuração do usuário.
+    ///
+    /// Ordem: `LOCALAPPDATA` (Windows) -> `APPDATA` -> `XDG_CONFIG_HOME` -> `HOME/.config`.
+    /// Valores relativos ou vazios são rejeitados: nunca usamos o CWD como base.
+    fn config_base_from(
+        lookup: impl Fn(&str) -> Option<std::ffi::OsString>,
+    ) -> Option<std::path::PathBuf> {
+        for key in ["LOCALAPPDATA", "APPDATA", "XDG_CONFIG_HOME"] {
+            if let Some(value) = lookup(key) {
+                let path = std::path::PathBuf::from(value);
+                if path.is_absolute() {
+                    return Some(path);
+                }
+            }
+        }
+        if let Some(value) = lookup("HOME") {
+            let path = std::path::PathBuf::from(value);
+            if path.is_absolute() {
+                return Some(path.join(".config"));
+            }
+        }
+        None
+    }
+
+    /// Caminho absoluto do arquivo de preferências, ou `None` se não houver
+    /// diretório de configuração do usuário disponível (sem criar nada no CWD).
+    pub fn prefs_path() -> Option<std::path::PathBuf> {
+        Self::prefs_path_with(|key| std::env::var_os(key))
+    }
+
+    /// Variante pura/injetável de [`UiThemeMode::prefs_path`], usada nos testes.
+    pub fn prefs_path_with(
+        lookup: impl Fn(&str) -> Option<std::ffi::OsString>,
+    ) -> Option<std::path::PathBuf> {
+        let base = Self::config_base_from(lookup)?;
+        Some(base.join("RGB95").join("ui_prefs.json"))
     }
 
     pub fn load_saved() -> Self {
-        let Ok(raw) = std::fs::read_to_string(Self::prefs_path()) else {
+        Self::load_saved_from(Self::prefs_path())
+    }
+
+    /// [`UiThemeMode::load_saved`] com caminho injetável: `None` é no-op e
+    /// devolve o padrão (`RetroBeige`) sem tocar o disco.
+    fn load_saved_from(path: Option<std::path::PathBuf>) -> Self {
+        let Some(path) = path else {
+            return Self::RetroBeige;
+        };
+        let Ok(raw) = std::fs::read_to_string(path) else {
             return Self::RetroBeige;
         };
         let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else {
@@ -74,12 +119,124 @@ impl UiThemeMode {
     }
 
     pub fn save(self) {
-        let path = Self::prefs_path();
+        Self::save_to(self, Self::prefs_path())
+    }
+
+    /// [`UiThemeMode::save`] com caminho injetável: `None` é no-op, ou seja,
+    /// nunca cria arquivo no diretório de trabalho atual.
+    fn save_to(self, path: Option<std::path::PathBuf>) {
+        let Some(path) = path else {
+            return;
+        };
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
         let body = serde_json::json!({ "theme": self.to_key() }).to_string();
         let _ = std::fs::write(path, body);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Normaliza separadores para `/` a fim de comparar sufixos de caminho.
+    fn sufixo(path: &std::path::Path) -> String {
+        path.to_string_lossy().replace('\\', "/")
+    }
+
+    #[test]
+    fn prefs_path_absoluto_com_env_presente() {
+        let base = if cfg!(windows) {
+            "C:/Users/dev/AppData/Local"
+        } else {
+            "/tmp/rgb95-local"
+        };
+        let path = UiThemeMode::prefs_path_with(|key| match key {
+            "LOCALAPPDATA" => Some(std::ffi::OsString::from(base)),
+            _ => None,
+        })
+        .expect("deve existir base de config");
+        assert!(path.is_absolute(), "caminho deve ser absoluto");
+        assert!(
+            path.starts_with(base),
+            "prefixo inesperado: {}",
+            path.display()
+        );
+        assert!(sufixo(&path).ends_with("RGB95/ui_prefs.json"));
+    }
+
+    #[test]
+    fn prefs_path_fallback_home_sem_localappdata() {
+        let home = if cfg!(windows) {
+            "C:/Users/dev"
+        } else {
+            "/home/dev"
+        };
+        let path = UiThemeMode::prefs_path_with(|key| match key {
+            "HOME" => Some(std::ffi::OsString::from(home)),
+            _ => None,
+        })
+        .expect("deve cair em HOME/.config");
+        assert!(path.is_absolute(), "caminho deve ser absoluto");
+        assert!(
+            path.starts_with(home),
+            "prefixo inesperado: {}",
+            path.display()
+        );
+        assert!(sufixo(&path).ends_with("/.config/RGB95/ui_prefs.json"));
+    }
+
+    #[test]
+    fn load_e_save_sao_noop_sem_base_de_config() {
+        assert_eq!(
+            UiThemeMode::load_saved_from(None),
+            UiThemeMode::RetroBeige,
+            "sem base de config o padrão deve ser RetroBeige"
+        );
+        UiThemeMode::SoftDark.save_to(None);
+        assert_eq!(
+            UiThemeMode::load_saved_from(None),
+            UiThemeMode::RetroBeige,
+            "save(None) não pode criar arquivo no CWD"
+        );
+    }
+
+    #[test]
+    fn round_trip_em_diretorio_de_config_absoluto() {
+        let dir = std::env::temp_dir();
+        assert!(dir.is_absolute(), "diretório temporário deve ser absoluto");
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let path = dir.join(format!("rgb95-ui-prefs-{nanos}.json"));
+        UiThemeMode::OledPure.save_to(Some(path.clone()));
+        assert_eq!(
+            UiThemeMode::load_saved_from(Some(path.clone())),
+            UiThemeMode::OledPure
+        );
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn prefs_path_none_sem_base_e_rejeita_relativo() {
+        let sem_base = UiThemeMode::prefs_path_with(|_| None);
+        assert!(sem_base.is_none(), "sem env não deve criar caminho no CWD");
+
+        let relativo = UiThemeMode::prefs_path_with(|key| match key {
+            "LOCALAPPDATA" => Some(std::ffi::OsString::from(".")),
+            _ => None,
+        });
+        assert!(relativo.is_none(), "caminho relativo deve ser rejeitado");
+    }
+
+    #[test]
+    fn caminho_real_do_env_e_ou_none_ou_absoluto() {
+        if let Some(path) = UiThemeMode::prefs_path() {
+            assert!(path.is_absolute());
+            assert!(path.ends_with("RGB95/ui_prefs.json"));
+        }
     }
 }
 

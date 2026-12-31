@@ -30,6 +30,10 @@ WhirlwindFX/
 *.key
 *.token
 
+# Python / Scripts
+__pycache__/
+*.pyc
+
 # OS / Editor
 .DS_Store
 Thumbs.db

@@ -1,9 +1,15 @@
 pub mod color;
+pub mod component_library;
 pub mod config;
+pub mod device_hub;
 pub mod effects;
+pub mod effects_library;
 pub mod ipc;
+pub mod layer_stack;
 pub mod layout;
 pub mod lcd_scene;
+pub mod network_devices;
+pub mod profile_bundle;
 pub mod strimer;
 
 pub use color::Rgb;

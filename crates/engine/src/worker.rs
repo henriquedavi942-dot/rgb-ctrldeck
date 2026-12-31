@@ -627,7 +627,16 @@ impl EngineState {
                 let cfg_to_save = {
                     let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
                     if enabled && g.config.local_api_token.is_empty() {
-                        g.config.local_api_token = crate::local_api::generate_token();
+                        match crate::local_api::generate_token() {
+                            Ok(tok) => g.config.local_api_token = tok,
+                            Err(e) => {
+                                return IpcResponse::Error {
+                                    message: format!(
+                                        "Falha ao gerar token seguro da API local: {e}"
+                                    ),
+                                };
+                            }
+                        }
                     }
                     g.config.local_api_enabled = enabled;
                     g.config.local_api_port = safe_port;
@@ -836,6 +845,12 @@ impl EngineState {
             .map_err(|_| "Falha ao travar servidor API local".to_string())?;
         *guard = None;
         if enabled {
+            if port == 0 {
+                return Err("porta da API local não pode ser 0".to_string());
+            }
+            if token.trim().is_empty() {
+                return Err("token da API local não pode ser vazio".to_string());
+            }
             let srv =
                 crate::local_api::LocalApiServer::start(port, token, Arc::clone(self), logger)?;
             *guard = Some(srv);
@@ -1550,7 +1565,10 @@ pub fn run_lcd_worker(
     let mut playlist_idx = 0usize;
     let mut last_playlist_switch = Instant::now();
     let mut last_active_mode_tag: Option<String> = None;
-    let mut last_api_state: Option<(bool, u16)> = None;
+    let mut last_api_state: Option<(bool, u16)> = {
+        let g = state.inner.lock().unwrap_or_else(|e| e.into_inner());
+        Some((g.config.local_api_enabled, g.config.local_api_port))
+    };
 
     while !stop_flag.load(Ordering::Relaxed) {
         let lcd_frame_start = Instant::now();

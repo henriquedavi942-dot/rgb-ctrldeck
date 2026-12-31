@@ -282,6 +282,14 @@ impl Default for EngineConfig {
 }
 
 impl EngineConfig {
+    /// Teto realista de canais aceitos após sanitização. Um `config.json`
+    /// corrompido ou malicioso com milhares de canais não deve provocar
+    /// alocações gigantes a jusante.
+    pub const MAX_CHANNELS: usize = 32;
+
+    /// Teto defensivo de LEDs por canal (mesmo limite aplicado em `sanitize`).
+    pub const MAX_LEDS_PER_CHANNEL: usize = 132;
+
     /// Caminho padrão em `%LOCALAPPDATA%\RGB95\config.json`.
     pub fn default_path() -> PathBuf {
         let base = std::env::var_os("LOCALAPPDATA")
@@ -292,17 +300,41 @@ impl EngineConfig {
 
     pub fn load_or_default(path: &Path) -> Self {
         let mut cfg = match fs::read_to_string(path) {
-            Ok(raw) => {
-                let mut cfg: Self = serde_json::from_str(&raw).unwrap_or_default();
-                if cfg.profiles.is_empty() {
-                    cfg.profiles = Self::default().profiles;
+            Ok(raw) => match serde_json::from_str::<Self>(&raw) {
+                Ok(parsed) => parsed,
+                Err(_) => {
+                    // O arquivo existe, mas o JSON é inválido: preserva o
+                    // conteúdo original em `config.json.corrompido` (mesmo
+                    // diretório) antes de cair no default, para que o próximo
+                    // `save()` não destrua silenciosamente os dados do usuário.
+                    Self::preserve_corrupt(path, &raw);
+                    Self::default()
                 }
-                cfg
-            }
+            },
+            // Arquivo ausente: default puro, sem criar nenhum arquivo extra.
             Err(_) => Self::default(),
         };
+        if cfg.profiles.is_empty() {
+            cfg.profiles = Self::default().profiles;
+        }
         cfg.sanitize();
         cfg
+    }
+
+    /// Copia o conteúdo inválido lido de `path` para um arquivo anexo
+    /// (`config.json.corrompido`) no mesmo diretório.
+    ///
+    /// Nunca panics nem propaga erro: falhas de IO são ignoradas de propósito,
+    /// pois o objetivo é apenas não perder dados do usuário.
+    fn preserve_corrupt(path: &Path, raw: &str) {
+        let mut backup = path.to_path_buf();
+        backup.set_file_name(format!(
+            "{}.corrompido",
+            path.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "config.json".to_owned())
+        ));
+        let _ = fs::write(&backup, raw);
     }
 
     /// Sanitização defensiva: mantém todos os campos dentro dos limites seguros.
@@ -313,9 +345,25 @@ impl EngineConfig {
         self.lcd.brightness = self.lcd.brightness.min(100);
         self.lcd.max_jpeg_kb = self.lcd.max_jpeg_kb.clamp(16, 128);
         self.lcd.keepalive_ms = self.lcd.keepalive_ms.clamp(500, 30_000);
+        // Garante o invariante "pelo menos um canal": um `config.json` com
+        // `"channels": []` (ou com a chave ausente) não pode deixar
+        // `total_leds() == 0` e provocar indexação inválida a jusante.
+        if self.channels.is_empty() {
+            self.channels = Self::default().channels;
+        }
+        // Limita a quantidade de canais antes de qualquer alocação a jusante.
+        self.channels.truncate(Self::MAX_CHANNELS);
+        // Permite canais vazios (`led_count == 0`, ex.: headers ARGB não usados),
+        // apenas limitando o teto individual. Se todos ficarem zerados, o guard abaixo
+        // restaura o layout padrão.
         for ch in &mut self.channels {
-            ch.led_count = ch.led_count.min(132);
+            ch.led_count = ch.led_count.min(Self::MAX_LEDS_PER_CHANNEL as u16);
             ch.brightness = ch.brightness.min(100);
+        }
+        // Rede de segurança: se mesmo com canais presentes não sobrou nenhum
+        // LED, restaura o layout padrão para manter o invariante.
+        if self.total_leds() == 0 {
+            self.channels = Self::default().channels;
         }
     }
 
@@ -336,6 +384,8 @@ impl EngineConfig {
         Ok(())
     }
 
+    /// Soma de LEDs de todos os canais. Após `sanitize`, o valor é limitado a
+    /// `MAX_CHANNELS * MAX_LEDS_PER_CHANNEL` (32 * 132 = 4224).
     pub fn total_leds(&self) -> usize {
         self.channels.iter().map(|c| usize::from(c.led_count)).sum()
     }
@@ -381,6 +431,193 @@ mod tests {
         assert_eq!(cfg.lcd.keepalive_ms, 500);
         assert_eq!(cfg.channels[0].led_count, 132);
         assert_eq!(cfg.channels[0].brightness, 100);
+    }
+
+    #[test]
+    fn sanitize_restores_default_channels_when_empty() {
+        let mut cfg = EngineConfig {
+            channels: Vec::new(),
+            ..Default::default()
+        };
+
+        cfg.sanitize();
+
+        assert!(!cfg.channels.is_empty());
+        assert!(cfg.total_leds() > 0);
+        assert!(cfg.channels.len() <= EngineConfig::MAX_CHANNELS);
+        for ch in &cfg.channels {
+            assert!(ch.led_count <= EngineConfig::MAX_LEDS_PER_CHANNEL as u16);
+            assert!(ch.brightness <= 100);
+        }
+    }
+
+    #[test]
+    fn sanitize_restores_leds_when_every_channel_has_zero_leds() {
+        // Config com N canais presentes, porém todos com `led_count == 0`.
+        let mut cfg = EngineConfig::default();
+        let expected_channels = cfg.channels.len();
+        for ch in &mut cfg.channels {
+            ch.led_count = 0;
+        }
+        assert_eq!(cfg.total_leds(), 0);
+
+        cfg.sanitize();
+
+        assert!(cfg.total_leds() > 0);
+        assert!(cfg.channels.len() <= EngineConfig::MAX_CHANNELS);
+        assert_eq!(cfg.channels.len(), expected_channels);
+        for ch in &cfg.channels {
+            assert!(ch.led_count <= EngineConfig::MAX_LEDS_PER_CHANNEL as u16);
+            assert!(ch.brightness <= 100);
+        }
+    }
+
+    #[test]
+    fn load_or_default_restores_channels_from_empty_or_missing_array() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+
+        // Caso 1: array explicitamente vazio.
+        let empty_path = std::env::temp_dir().join(format!("rgb95-config-empty-{unique}.json"));
+        fs::write(&empty_path, r#"{"channels":[]}"#).expect("falha ao gravar config de teste");
+        let loaded = EngineConfig::load_or_default(&empty_path);
+        let _ = fs::remove_file(&empty_path);
+
+        assert!(!loaded.channels.is_empty());
+        assert!(loaded.total_leds() > 0);
+        assert!(loaded.channels.len() <= EngineConfig::MAX_CHANNELS);
+        for ch in &loaded.channels {
+            assert!(ch.led_count <= EngineConfig::MAX_LEDS_PER_CHANNEL as u16);
+            assert!(ch.brightness <= 100);
+        }
+
+        // Caso 2: chave `channels` totalmente ausente.
+        let missing_path = std::env::temp_dir().join(format!("rgb95-config-missing-{unique}.json"));
+        fs::write(&missing_path, r#"{"brightness": 42}"#).expect("falha ao gravar config de teste");
+        let loaded2 = EngineConfig::load_or_default(&missing_path);
+        let _ = fs::remove_file(&missing_path);
+
+        assert!(!loaded2.channels.is_empty());
+        assert!(loaded2.total_leds() > 0);
+    }
+
+    /// Caminho do arquivo anexo de conteúdo corrompido (espelha
+    /// `EngineConfig::preserve_corrupt`).
+    fn corrupt_backup_path(path: &Path) -> PathBuf {
+        let mut backup = path.to_path_buf();
+        backup.set_file_name(format!(
+            "{}.corrompido",
+            path.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "config.json".to_owned())
+        ));
+        backup
+    }
+
+    #[test]
+    fn load_or_default_preserves_corrupt_content_and_ignores_missing_file() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let default_brightness = EngineConfig::default().brightness;
+
+        // Caso 1: arquivo inexistente -> default, sem criar arquivo anexo.
+        let missing = std::env::temp_dir().join(format!("rgb95-config-absent-{unique}.json"));
+        let missing_backup = corrupt_backup_path(&missing);
+        let _ = fs::remove_file(&missing);
+        let _ = fs::remove_file(&missing_backup);
+        let loaded_missing = EngineConfig::load_or_default(&missing);
+        assert_eq!(loaded_missing.brightness, default_brightness);
+        assert!(!missing.exists());
+        assert!(!missing_backup.exists());
+
+        // Caso 2: arquivo existente com JSON inválido -> default + backup.
+        let path = std::env::temp_dir().join(format!("rgb95-config-corrupt-{unique}.json"));
+        let backup = corrupt_backup_path(&path);
+        let raw = "{não json";
+        fs::write(&path, raw).expect("falha ao gravar config corrompida de teste");
+
+        let loaded = EngineConfig::load_or_default(&path);
+
+        assert_eq!(loaded.brightness, default_brightness);
+        assert!(!loaded.channels.is_empty());
+        assert!(loaded.total_leds() > 0);
+
+        let preserved =
+            fs::read_to_string(&backup).expect("conteúdo corrompido deveria estar preservado");
+        assert_eq!(preserved, raw);
+
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&backup);
+    }
+
+    #[test]
+    fn sanitize_caps_channel_count_and_total_leds() {
+        // Constrói um config "malicioso" com 5000 canais clonando o canal padrão.
+        let mut value =
+            serde_json::to_value(EngineConfig::default()).expect("config padrão serializável");
+        let base_channel = value
+            .get_mut("channels")
+            .and_then(|c| c.as_array_mut())
+            .and_then(|arr| arr.first().cloned())
+            .expect("config padrão possui ao menos um canal");
+        let mut channels = Vec::with_capacity(5000);
+        for _ in 0..5000 {
+            channels.push(base_channel.clone());
+        }
+        value["channels"] = serde_json::Value::Array(channels);
+
+        let mut cfg: EngineConfig =
+            serde_json::from_value(value.clone()).expect("config com excesso de canais");
+        assert_eq!(cfg.channels.len(), 5000);
+
+        cfg.sanitize();
+
+        assert!(cfg.channels.len() <= EngineConfig::MAX_CHANNELS);
+        assert!(
+            cfg.total_leds() <= EngineConfig::MAX_CHANNELS * EngineConfig::MAX_LEDS_PER_CHANNEL
+        );
+
+        // Mesmo caminho de disco: um config.json corrompido com milhares de canais.
+        // Guard de escopo: o arquivo temporário é removido mesmo se um assert falhar.
+        struct TempConfigGuard(std::path::PathBuf);
+        impl Drop for TempConfigGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_file(&self.0);
+            }
+        }
+
+        // Nome único por processo + contador atômico: sem colisão entre execuções paralelas.
+        static TMP_SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "rgb95-config-huge-{}-{unique}-{seq}.json",
+            std::process::id()
+        ));
+        let _guard = TempConfigGuard(path.clone());
+        fs::write(&path, serde_json::to_string(&value).expect("json de teste"))
+            .expect("falha ao gravar config de teste");
+
+        let loaded = EngineConfig::load_or_default(&path);
+
+        // Diferencia "sanitizado" de "fallback para default": o config corrompido
+        // precisa ter sido truncado para o limite, e não substituído pelo padrão.
+        let default_len = EngineConfig::default().channels.len();
+        assert!(
+            loaded.channels.len() > default_len,
+            "config corrompido deve ser sanitizado (truncado), não substituído pelo padrão ({default_len} canal(is))"
+        );
+        assert!(loaded.channels.len() <= EngineConfig::MAX_CHANNELS);
+        assert!(
+            loaded.total_leds() <= EngineConfig::MAX_CHANNELS * EngineConfig::MAX_LEDS_PER_CHANNEL
+        );
     }
 
     #[test]
