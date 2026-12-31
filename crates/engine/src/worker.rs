@@ -869,6 +869,81 @@ impl EngineState {
         self.wake_lcd.notify_all();
         self.wake_ram.notify_all();
     }
+
+    pub fn tray_snapshot(&self) -> TraySnapshot {
+        let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let devices_online = u8::from(g.e8_connected)
+            + u8::from(g.colorful_connected)
+            + u8::from(g.ram_connected)
+            + u8::from(g.lcd_connected);
+        let lights_off = matches!(g.effect, EffectKind::Off);
+        let profiles: Vec<String> = g
+            .config
+            .profiles
+            .iter()
+            .take(16)
+            .map(|p| p.name.clone())
+            .collect();
+        TraySnapshot {
+            brightness: g.config.brightness,
+            lights_off,
+            night_mode: g.config.night_mode.enabled,
+            lcd_brightness: g.config.lcd.brightness,
+            lcd_mode_label: g.lcd_scene.mode.short_label(),
+            devices_online,
+            devices_total: 4,
+            profiles,
+        }
+    }
+
+    pub fn load_profile_by_index(&self, idx: usize, logger: &RollingLogger) {
+        let name = {
+            let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            g.config.profiles.get(idx).map(|p| p.name.clone())
+        };
+        if let Some(name) = name {
+            let _ = self.handle_request(IpcRequest::LoadProfile { name }, logger);
+        }
+    }
+
+    pub fn set_lcd_dashboard(&self) {
+        let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        g.lcd_scene.mode = LcdMode::Dashboard;
+        g.lcd_scene_dirty = true;
+        drop(g);
+        self.wake_lcd.notify_all();
+    }
+
+    pub fn set_lcd_brightness_quick(&self, pct: u8, logger: &RollingLogger) {
+        let _ = self.handle_request(
+            IpcRequest::SetLcdBrightness {
+                value: pct.min(100),
+            },
+            logger,
+        );
+    }
+
+    pub fn trigger_reconnect(&self, logger: &RollingLogger) {
+        {
+            let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            g.force_reconnect = true;
+        }
+        logger.log("INFO", "Reconexão solicitada via bandeja");
+        self.notify_all();
+    }
+}
+
+/// Instantâneo compacto exibido no menu da bandeja do sistema.
+#[derive(Debug, Clone)]
+pub struct TraySnapshot {
+    pub brightness: u8,
+    pub lights_off: bool,
+    pub night_mode: bool,
+    pub lcd_brightness: u8,
+    pub lcd_mode_label: String,
+    pub devices_online: u8,
+    pub devices_total: u8,
+    pub profiles: Vec<String>,
 }
 
 enum AnyHid {
@@ -2049,15 +2124,15 @@ pub fn run_lcd_worker(
 }
 
 /// Thread dedicada da RAM Asgard DDR5 (ENE SMBus via `rgb-ctrldeck-ram-helper.exe`).
-/// Throttle gentil (180 ms, delta >= 10) protege a latência DPC do mouse no chipset AMD PIIX4
-/// e nunca bloqueia a taxa real da DeepRGB E8 F nem da placa-mãe Colorful.
+/// Blocos de 15 bytes (2 blocos/pente) permitem ~12 Hz fluidos (85 ms, delta >= 3)
+/// com baixa latência DPC no chipset AMD PIIX4.
 pub fn run_ram_worker(
     state: Arc<EngineState>,
     _logger: Arc<RollingLogger>,
     stop_flag: Arc<AtomicBool>,
 ) {
-    const MIN_SEND_INTERVAL: Duration = Duration::from_millis(180);
-    const COLOR_DELTA_THRESHOLD: u8 = 10;
+    const MIN_SEND_INTERVAL: Duration = Duration::from_millis(85);
+    const COLOR_DELTA_THRESHOLD: u8 = 3;
 
     let mut last_sent: Vec<[u8; 3]> = Vec::new();
     let mut last_send_at = Instant::now() - Duration::from_secs(1);

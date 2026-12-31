@@ -24,6 +24,8 @@ pub const ENE_MODE_OFF: u8 = 0x00;
 pub const ENE_REG_APPLY: u16 = 0x80A0;
 pub const ENE_APPLY_VAL: u8 = 0x01;
 pub const ENE_CONFIG_LED_COUNT_OFFSET: u16 = 0x02;
+pub const ENE_CMD_WRITE_BLOCK: u8 = 0x03;
+pub const ENE_MAX_BLOCK_LEN: usize = 15;
 
 /// Endereços proibidos de SPD EEPROM DDR4/DDR5.
 pub fn validate_ene_dram_addr(addr: u8) -> Result<(), String> {
@@ -45,6 +47,7 @@ pub trait EneSmbusTransport {
     fn write_word_data(&mut self, addr: u8, command: u8, value: u16) -> Result<(), String>;
     fn read_byte_data(&mut self, addr: u8, command: u8) -> Result<u8, String>;
     fn write_byte_data(&mut self, addr: u8, command: u8, value: u8) -> Result<(), String>;
+    fn write_block_data(&mut self, addr: u8, command: u8, data: &[u8]) -> Result<(), String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +83,40 @@ pub fn ene_reg_write<T: EneSmbusTransport>(
     }
     transport.write_word_data(addr, 0x00, reg.swap_bytes())?;
     transport.write_byte_data(addr, 0x01, val)
+}
+
+/// Escreve até 15 bytes em bloco (`cmd = 0x03`), conforme suporte ENE V1/V2.
+/// Cai automaticamente em escrita byte-a-byte se o bloco falhar no controlador SMBus.
+pub fn ene_reg_write_block<T: EneSmbusTransport>(
+    transport: &mut T,
+    addr: u8,
+    reg: u16,
+    data: &[u8],
+) -> Result<(), String> {
+    validate_ene_dram_addr(addr)?;
+    if data.is_empty() || data.len() > ENE_MAX_BLOCK_LEN {
+        return Err(format!(
+            "Tamanho de bloco ENE inválido: {} (esperado 1..={ENE_MAX_BLOCK_LEN})",
+            data.len()
+        ));
+    }
+    let end_reg = reg
+        .checked_add(data.len() as u16)
+        .ok_or_else(|| "Overflow de endereço de registro ENE".to_string())?;
+    if reg <= ENE_REG_APPLY && ENE_REG_APPLY < end_reg {
+        return Err("Bloqueado por segurança: escrita em bloco sobre 0x80A0 (APPLY)".to_string());
+    }
+    transport.write_word_data(addr, 0x00, reg.swap_bytes())?;
+    if transport
+        .write_block_data(addr, ENE_CMD_WRITE_BLOCK, data)
+        .is_ok()
+    {
+        return Ok(());
+    }
+    for (offset, byte) in data.iter().copied().enumerate() {
+        ene_reg_write(transport, addr, reg + offset as u16, byte)?;
+    }
+    Ok(())
 }
 
 /// Seleciona `direct_reg` (`0x8100` v2 ou `0x8000` v1) conforme string de versão do firmware ENE.
@@ -182,13 +219,14 @@ impl EneDramController {
     /// Apaga completamente os LEDs em modo volátil (`0x8020=0x00`, `0x8021=0x00`, `0x80A0=0x01`).
     /// Nunca grava `0xAA` (flash/EEPROM).
     pub fn set_off<T: EneSmbusTransport>(&mut self, transport: &mut T) -> Result<(), String> {
-        let total_bytes = usize::from(self.info.led_count) * 3;
-        for offset in 0..total_bytes {
-            ene_reg_write(
+        let zeros = vec![0x00u8; usize::from(self.info.led_count) * 3];
+        for (chunk_idx, chunk) in zeros.chunks(ENE_MAX_BLOCK_LEN).enumerate() {
+            let offset = (chunk_idx * ENE_MAX_BLOCK_LEN) as u16;
+            ene_reg_write_block(
                 transport,
                 self.info.addr,
-                self.info.direct_reg + offset as u16,
-                0x00,
+                self.info.direct_reg + offset,
+                chunk,
             )?;
         }
         ene_reg_write(transport, self.info.addr, ENE_REG_DIRECT, 0x00)?;
@@ -198,7 +236,7 @@ impl EneDramController {
         Ok(())
     }
 
-    /// Envia cores em ordem **`R, B, G`** (exigida pelo ENE SMBus conforme OpenRGB).
+    /// Envia cores em ordem **`R, B, G`** via block write de até 15 bytes (2 blocos `15 + 9` para 8 LEDs).
     /// Ignora quadros idênticos ao último enviado (`dirty-only`).
     pub fn set_colors_direct<T: EneSmbusTransport>(
         &mut self,
@@ -228,12 +266,13 @@ impl EneDramController {
             self.enable_direct_mode(transport)?;
         }
         let encoded = encode_ene_rbg(&frame);
-        for (offset, byte) in encoded.iter().copied().enumerate() {
-            ene_reg_write(
+        for (chunk_idx, chunk) in encoded.chunks(ENE_MAX_BLOCK_LEN).enumerate() {
+            let offset = (chunk_idx * ENE_MAX_BLOCK_LEN) as u16;
+            ene_reg_write_block(
                 transport,
                 self.info.addr,
-                self.info.direct_reg + offset as u16,
-                byte,
+                self.info.direct_reg + offset,
+                chunk,
             )?;
         }
         ene_reg_write(transport, self.info.addr, ENE_REG_APPLY, ENE_APPLY_VAL)?;
@@ -260,6 +299,8 @@ pub struct MockEneTransport {
     pub regs: std::collections::BTreeMap<(u8, u16), u8>,
     selected: Option<(u8, u16)>,
     pub writes: Vec<(u8, u16, u8)>,
+    pub block_writes: Vec<(u8, u16, Vec<u8>)>,
+    pub fail_block: bool,
 }
 
 impl MockEneTransport {
@@ -308,6 +349,25 @@ impl EneSmbusTransport for MockEneTransport {
         {
             self.regs.insert((a, reg), value);
             self.writes.push((a, reg, value));
+        }
+        Ok(())
+    }
+
+    fn write_block_data(&mut self, addr: u8, command: u8, data: &[u8]) -> Result<(), String> {
+        validate_ene_dram_addr(addr)?;
+        if self.fail_block {
+            return Err("Falha simulada em block write".to_string());
+        }
+        if command == ENE_CMD_WRITE_BLOCK
+            && let Some((a, reg)) = self.selected
+            && a == addr
+        {
+            for (i, b) in data.iter().copied().enumerate() {
+                let r = reg + i as u16;
+                self.regs.insert((a, r), b);
+                self.writes.push((a, r, b));
+            }
+            self.block_writes.push((a, reg, data.to_vec()));
         }
         Ok(())
     }
@@ -405,5 +465,46 @@ mod tests {
                 .unwrap()
         );
         assert!(mock.writes.contains(&(0x71, ENE_REG_DIRECT, 0x01)));
+    }
+
+    #[test]
+    fn block_write_validates_guards_and_falls_back_to_bytes() {
+        let mut mock = MockEneTransport::default();
+        assert!(
+            ene_reg_write_block(&mut mock, 0x50, ENE_REG_COLORS_DIRECT_V2, &[1, 2, 3]).is_err()
+        );
+        assert!(ene_reg_write_block(&mut mock, 0x71, ENE_REG_COLORS_DIRECT_V2, &[]).is_err());
+        let sixteen = [0u8; 16];
+        assert!(ene_reg_write_block(&mut mock, 0x71, ENE_REG_COLORS_DIRECT_V2, &sixteen).is_err());
+        // Bloqueia sobreposição com 0x80A0 (APPLY)
+        assert!(ene_reg_write_block(&mut mock, 0x71, ENE_REG_APPLY, &[0x01]).is_err());
+        assert!(ene_reg_write_block(&mut mock, 0x71, ENE_REG_APPLY - 1, &[0x00, 0xAA]).is_err());
+
+        // 8 LEDs = 24 bytes -> 2 blocos (15 + 9)
+        mock.seed_stick(0x71, "AUDA0-E6K5-0101", 8, false);
+        let info = probe_ene_stick(&mut mock, 0x71).unwrap().unwrap();
+        let mut ctrl = EneDramController::new(info);
+        assert!(
+            ctrl.set_colors_direct(&mut mock, &[Rgb::new(0x11, 0x22, 0x33); 8])
+                .unwrap()
+        );
+        assert_eq!(mock.block_writes.len(), 2);
+        assert_eq!(mock.block_writes[0].1, 0x8100);
+        assert_eq!(mock.block_writes[0].2.len(), 15);
+        assert_eq!(mock.block_writes[1].1, 0x810F);
+        assert_eq!(mock.block_writes[1].2.len(), 9);
+
+        // Fallback byte-a-byte quando o controlador rejeita block write
+        mock.fail_block = true;
+        mock.writes.clear();
+        assert!(ene_reg_write_block(&mut mock, 0x71, 0x8103, &[0x44, 0x55, 0x66]).is_ok());
+        assert_eq!(
+            mock.writes,
+            vec![
+                (0x71, 0x8103, 0x44),
+                (0x71, 0x8104, 0x55),
+                (0x71, 0x8105, 0x66)
+            ]
+        );
     }
 }

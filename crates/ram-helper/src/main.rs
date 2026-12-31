@@ -60,6 +60,8 @@ const I2C_SMBUS_READ: u64 = 1;
 const I2C_SMBUS_WRITE: u64 = 0;
 const I2C_SMBUS_BYTE_DATA: u64 = 2;
 const I2C_SMBUS_WORD_DATA: u64 = 3;
+const I2C_SMBUS_BLOCK_DATA: u64 = 5;
+const I2C_SMBUS_BLOCK_MAX: usize = 32;
 
 type PawnIoOpenFn = unsafe extern "system" fn(handle: *mut HANDLE) -> HRESULT;
 type PawnIoLoadFn =
@@ -229,6 +231,40 @@ impl EneSmbusTransport for Piix4Session<'_> {
             u64::from(command),
             I2C_SMBUS_BYTE_DATA,
             u64::from(value),
+        ];
+        let mut out = [0u64; 1];
+        self.xfer(&input, &mut out).map(|_| ())
+    }
+
+    fn write_block_data(&mut self, addr: u8, command: u8, data: &[u8]) -> Result<(), String> {
+        validate_ene_dram_addr(addr)?;
+        if data.is_empty() || data.len() > I2C_SMBUS_BLOCK_MAX {
+            return Err(format!(
+                "Bloco SMBus inválido: {} bytes (esperado 1..={I2C_SMBUS_BLOCK_MAX})",
+                data.len()
+            ));
+        }
+        // Conforme `SmbusPIIX4.p`: `unpack_bytes_le(in, in_data, 33, 4 * 8, 0)`
+        // onde `in_data[0]` é o comprimento e `in_data[1..=len]` são os bytes.
+        let mut raw = [0u8; 40];
+        raw[0] = data.len() as u8;
+        raw[1..1 + data.len()].copy_from_slice(data);
+        let cell = |idx: usize| -> u64 {
+            let start = idx * 8;
+            let mut b = [0u8; 8];
+            b.copy_from_slice(&raw[start..start + 8]);
+            u64::from_le_bytes(b)
+        };
+        let input = [
+            u64::from(addr),
+            I2C_SMBUS_WRITE,
+            u64::from(command),
+            I2C_SMBUS_BLOCK_DATA,
+            cell(0),
+            cell(1),
+            cell(2),
+            cell(3),
+            cell(4),
         ];
         let mut out = [0u64; 1];
         self.xfer(&input, &mut out).map(|_| ())
@@ -479,11 +515,14 @@ fn main() {
                         .take(16)
                         .map(|c| Rgb::new(c[0], c[1], c[2]))
                         .collect();
-                    if let Ok(_guard) = SmbusMutex::acquire() {
-                        for ctrl in &mut ctrls {
-                            if let Err(e) = ctrl.set_colors_direct(&mut session, &rgbs) {
-                                err_msg = Some(e);
-                            }
+                    for (idx, ctrl) in ctrls.iter_mut().enumerate() {
+                        if idx > 0 {
+                            thread::sleep(Duration::from_millis(1));
+                        }
+                        if let Ok(_guard) = SmbusMutex::acquire()
+                            && let Err(e) = ctrl.set_colors_direct(&mut session, &rgbs)
+                        {
+                            err_msg = Some(e);
                         }
                     }
                 }

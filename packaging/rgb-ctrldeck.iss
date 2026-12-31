@@ -1,8 +1,8 @@
-; Inno Setup Script para RGB CtrlDeck v1.2.1
+; Inno Setup Script para RGB CtrlDeck v1.2.2
 ; Uso: iscc packaging\rgb-ctrldeck.iss
 
 #define MyAppName "RGB CtrlDeck"
-#define MyAppVersion "1.2.1"
+#define MyAppVersion "1.2.2"
 #define MyAppPublisher "RGB CtrlDeck"
 #define MyAppExeName "rgb-ctrldeck-engine.exe"
 #define MyAppUiExeName "rgb-ctrldeck-ui.exe"

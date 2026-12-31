@@ -17,13 +17,13 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GetCursorPos, GetMessageW, HICON, IDI_APPLICATION, LoadIconW, MF_SEPARATOR,
-    MF_STRING, MSG, PostQuitMessage, RegisterClassW, SetForegroundWindow, TPM_BOTTOMALIGN,
-    TPM_LEFTALIGN, TrackPopupMenu, TranslateMessage, WM_APP, WM_COMMAND, WM_DESTROY, WM_HOTKEY,
-    WM_LBUTTONDBLCLK, WM_POWERBROADCAST, WM_RBUTTONUP, WM_WTSSESSION_CHANGE, WNDCLASSW,
-    WS_OVERLAPPEDWINDOW,
+    DispatchMessageW, GetCursorPos, GetMessageW, HICON, IDI_APPLICATION, LoadIconW, MF_CHECKED,
+    MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, MSG, PostQuitMessage, RegisterClassW,
+    SetForegroundWindow, SetMenuDefaultItem, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TrackPopupMenu,
+    TranslateMessage, WM_APP, WM_COMMAND, WM_DESTROY, WM_HOTKEY, WM_LBUTTONDBLCLK, WM_LBUTTONUP,
+    WM_POWERBROADCAST, WM_RBUTTONUP, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPEDWINDOW,
 };
-use windows::core::{PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::logger::RollingLogger;
 use crate::worker::EngineState;
@@ -35,20 +35,48 @@ const WTS_SESSION_UNLOCK: usize = 8;
 const PBT_APMSUSPEND: usize = 4;
 const PBT_APMRESUMEAUTOMATIC: usize = 18;
 
-const CMD_SOLID_YELLOW: usize = 1001;
-const CMD_RAINBOW: usize = 1002;
-const CMD_OFF: usize = 1003;
-const CMD_ON: usize = 1005;
-const CMD_STRIMER: usize = 1004;
-const CMD_BRIGHT_100: usize = 1010;
-const CMD_BRIGHT_50: usize = 1011;
-const CMD_BRIGHT_25: usize = 1012;
-const CMD_BRIGHT_0: usize = 1013;
-const CMD_OPEN_UI: usize = 1020;
+const CMD_OPEN_UI: usize = 1001;
+const CMD_TOGGLE_LIGHTS: usize = 1002;
+const CMD_TOGGLE_NIGHT: usize = 1003;
+const CMD_RECONNECT: usize = 1004;
 const CMD_EXIT: usize = 1099;
+
+const CMD_FALLBACK_STRIMER: usize = 1101;
+const CMD_FALLBACK_YELLOW: usize = 1102;
+const CMD_FALLBACK_RAINBOW: usize = 1103;
+
+const CMD_BRIGHT_100: usize = 1201;
+const CMD_BRIGHT_75: usize = 1202;
+const CMD_BRIGHT_50: usize = 1203;
+const CMD_BRIGHT_25: usize = 1204;
+const CMD_BRIGHT_10: usize = 1205;
+
+const CMD_LCD_DASHBOARD: usize = 1301;
+const CMD_LCD_BRIGHT_100: usize = 1310;
+const CMD_LCD_BRIGHT_80: usize = 1311;
+const CMD_LCD_BRIGHT_40: usize = 1312;
+const CMD_LCD_BRIGHT_0: usize = 1313;
+
+const CMD_PROFILE_BASE: usize = 2000;
+const MAX_TRAY_PROFILES: usize = 16;
 
 const HOTKEY_TOGGLE_LIGHTS: i32 = 1;
 const HOTKEY_TOGGLE_NIGHT: i32 = 2;
+
+const LED_BRIGHT_PRESETS: &[(usize, u8, &str)] = &[
+    (CMD_BRIGHT_100, 100, "100%"),
+    (CMD_BRIGHT_75, 75, "75%"),
+    (CMD_BRIGHT_50, 50, "50%"),
+    (CMD_BRIGHT_25, 25, "25%"),
+    (CMD_BRIGHT_10, 10, "10%"),
+];
+
+const LCD_BRIGHT_PRESETS: &[(usize, u8, &str)] = &[
+    (CMD_LCD_BRIGHT_100, 100, "Brilho LCD 100%"),
+    (CMD_LCD_BRIGHT_80, 80, "Brilho LCD 80%"),
+    (CMD_LCD_BRIGHT_40, 40, "Brilho LCD 40%"),
+    (CMD_LCD_BRIGHT_0, 0, "Apagar Tela (0%)"),
+];
 
 struct TrayContext {
     state: Arc<EngineState>,
@@ -57,6 +85,32 @@ struct TrayContext {
 }
 
 static TRAY_CTX: OnceLock<TrayContext> = OnceLock::new();
+
+pub(crate) fn format_tray_header(version: &str, online: u8, total: u8) -> String {
+    format!("RGB CtrlDeck v{version}  •  {online}/{total} online")
+}
+
+pub(crate) fn profile_cmd_index(cmd: usize) -> Option<usize> {
+    if (CMD_PROFILE_BASE..CMD_PROFILE_BASE + MAX_TRAY_PROFILES).contains(&cmd) {
+        Some(cmd - CMD_PROFILE_BASE)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn brightness_from_cmd(cmd: usize) -> Option<u8> {
+    LED_BRIGHT_PRESETS
+        .iter()
+        .find(|(id, _, _)| *id == cmd)
+        .map(|(_, pct, _)| *pct)
+}
+
+pub(crate) fn lcd_brightness_from_cmd(cmd: usize) -> Option<u8> {
+    LCD_BRIGHT_PRESETS
+        .iter()
+        .find(|(id, _, _)| *id == cmd)
+        .map(|(_, pct, _)| *pct)
+}
 
 pub fn run_tray_loop(
     state: Arc<EngineState>,
@@ -131,7 +185,7 @@ pub fn run_tray_loop(
             .or_else(|_| LoadIconW(None, IDI_APPLICATION))
             .unwrap_or_default();
         let mut tip = [0u16; 128];
-        let text = "RGB CtrlDeck (ativo)";
+        let text = format!("RGB CtrlDeck v{}", env!("CARGO_PKG_VERSION"));
         for (i, ch) in text.encode_utf16().take(127).enumerate() {
             tip[i] = ch;
         }
@@ -193,7 +247,7 @@ unsafe extern "system" fn wnd_proc(
             if ev == WM_RBUTTONUP {
                 // SAFETY: chamado na thread da janela oculta com HWND válido.
                 unsafe { show_context_menu(hwnd) };
-            } else if ev == WM_LBUTTONDBLCLK {
+            } else if ev == WM_LBUTTONUP || ev == WM_LBUTTONDBLCLK {
                 launch_ui();
             }
             LRESULT(0)
@@ -201,30 +255,40 @@ unsafe extern "system" fn wnd_proc(
         WM_COMMAND => {
             let cmd = wparam.0 & 0xFFFF;
             if let Some(ctx) = TRAY_CTX.get() {
-                match cmd {
-                    CMD_STRIMER => ctx.state.set_effect(EffectKind::FiveRowsStrimer(Box::new(
-                        rgb_ctrldeck_core::FiveRowsStrimerParams::preset_branco(),
-                    ))),
-                    CMD_SOLID_YELLOW => ctx.state.set_effect(EffectKind::Solid {
-                        color: Rgb::new(0xFF, 0xD4, 0x00),
-                    }),
-                    CMD_RAINBOW => ctx.state.set_effect(EffectKind::Rainbow { speed: 1.0 }),
-                    CMD_OFF => ctx.state.set_effect(EffectKind::Off),
-                    CMD_ON => ctx.state.restore_last_effect(),
-                    CMD_BRIGHT_100 => ctx.state.set_brightness(100),
-                    CMD_BRIGHT_50 => ctx.state.set_brightness(50),
-                    CMD_BRIGHT_25 => ctx.state.set_brightness(25),
-                    CMD_BRIGHT_0 => ctx.state.set_brightness(0),
-                    CMD_OPEN_UI => launch_ui(),
-                    CMD_EXIT => {
-                        ctx.stop_flag.store(true, Ordering::Relaxed);
-                        ctx.state.notify_all();
-                        // SAFETY: destrói a janela oculta na própria thread Win32, disparando WM_DESTROY.
-                        unsafe {
-                            let _ = DestroyWindow(hwnd);
+                if let Some(idx) = profile_cmd_index(cmd) {
+                    ctx.state.load_profile_by_index(idx, &ctx.logger);
+                } else if let Some(pct) = brightness_from_cmd(cmd) {
+                    ctx.state.set_brightness(pct);
+                } else if let Some(pct) = lcd_brightness_from_cmd(cmd) {
+                    ctx.state.set_lcd_brightness_quick(pct, &ctx.logger);
+                } else {
+                    match cmd {
+                        CMD_OPEN_UI => launch_ui(),
+                        CMD_TOGGLE_LIGHTS => ctx.state.toggle_lights(),
+                        CMD_TOGGLE_NIGHT => ctx.state.toggle_night_mode(),
+                        CMD_RECONNECT => ctx.state.trigger_reconnect(&ctx.logger),
+                        CMD_LCD_DASHBOARD => ctx.state.set_lcd_dashboard(),
+                        CMD_FALLBACK_STRIMER => {
+                            ctx.state.set_effect(EffectKind::FiveRowsStrimer(Box::new(
+                                rgb_ctrldeck_core::FiveRowsStrimerParams::preset_branco(),
+                            )));
                         }
+                        CMD_FALLBACK_YELLOW => ctx.state.set_effect(EffectKind::Solid {
+                            color: Rgb::new(0xFF, 0xD4, 0x00),
+                        }),
+                        CMD_FALLBACK_RAINBOW => {
+                            ctx.state.set_effect(EffectKind::Rainbow { speed: 1.0 });
+                        }
+                        CMD_EXIT => {
+                            ctx.stop_flag.store(true, Ordering::Relaxed);
+                            ctx.state.notify_all();
+                            // SAFETY: destrói a janela oculta na própria thread Win32, disparando WM_DESTROY.
+                            unsafe {
+                                let _ = DestroyWindow(hwnd);
+                            }
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
             }
             LRESULT(0)
@@ -284,75 +348,131 @@ unsafe extern "system" fn wnd_proc(
     }
 }
 
+unsafe fn append_text(
+    menu: windows::Win32::UI::WindowsAndMessaging::HMENU,
+    flags: windows::Win32::UI::WindowsAndMessaging::MENU_ITEM_FLAGS,
+    id: usize,
+    text: &str,
+) {
+    let wtext = HSTRING::from(text);
+    // SAFETY: `wtext` vive até o retorno de `AppendMenuW` e o Windows copia a string.
+    unsafe {
+        let _ = AppendMenuW(menu, flags, id, PCWSTR(wtext.as_ptr()));
+    }
+}
+
 unsafe fn show_context_menu(hwnd: HWND) {
+    let Some(ctx) = TRAY_CTX.get() else {
+        return;
+    };
+    let snap = ctx.state.tray_snapshot();
+
     // SAFETY: criação e exibição padrão de menu popup Win32 na thread da UI.
+    // `DestroyMenu(menu)` libera automaticamente todos os submenus anexados via `MF_POPUP`.
     unsafe {
         let Ok(menu) = CreatePopupMenu() else {
             return;
         };
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_STRIMER,
-            PCWSTR(w!("Perfil: 5-FILEIRAS-STRIMER").as_ptr()),
+
+        // Cabeçalho informativo (não clicável).
+        let header = format_tray_header(
+            env!("CARGO_PKG_VERSION"),
+            snap.devices_online,
+            snap.devices_total,
         );
-        let _ = AppendMenuW(
+        append_text(menu, MF_STRING | MF_GRAYED, 0, &header);
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+
+        // Ação principal em negrito (clique padrão).
+        append_text(menu, MF_STRING, CMD_OPEN_UI, "Abrir RGB CtrlDeck");
+        let _ = SetMenuDefaultItem(menu, CMD_OPEN_UI as u32, 0);
+        let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+
+        // Controles rápidos com atalho global e estado atual.
+        let toggle_label = if snap.lights_off {
+            "Reacender Luzes\tCtrl+Alt+L"
+        } else {
+            "Apagar Luzes\tCtrl+Alt+L"
+        };
+        append_text(menu, MF_STRING, CMD_TOGGLE_LIGHTS, toggle_label);
+        let night_flags = if snap.night_mode {
+            MF_STRING | MF_CHECKED
+        } else {
+            MF_STRING
+        };
+        append_text(
             menu,
-            MF_STRING,
-            CMD_SOLID_YELLOW,
-            PCWSTR(w!("Perfil: Amarelo RGB CtrlDeck").as_ptr()),
-        );
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_RAINBOW,
-            PCWSTR(w!("Perfil: Arco-íris").as_ptr()),
-        );
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_ON,
-            PCWSTR(w!("Reacender Luzes").as_ptr()),
-        );
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_OFF,
-            PCWSTR(w!("Apagar Luzes").as_ptr()),
+            night_flags,
+            CMD_TOGGLE_NIGHT,
+            "Modo Noturno\tCtrl+Alt+N",
         );
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_BRIGHT_100,
-            PCWSTR(w!("Brilho 100%").as_ptr()),
-        );
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_BRIGHT_50,
-            PCWSTR(w!("Brilho 50%").as_ptr()),
-        );
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_BRIGHT_25,
-            PCWSTR(w!("Brilho 25%").as_ptr()),
-        );
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_BRIGHT_0,
-            PCWSTR(w!("Brilho 0%").as_ptr()),
-        );
+
+        // Submenu: Perfis reais salvos no config.json.
+        if let Ok(profiles_menu) = CreatePopupMenu() {
+            if snap.profiles.is_empty() {
+                append_text(
+                    profiles_menu,
+                    MF_STRING,
+                    CMD_FALLBACK_STRIMER,
+                    "STRIMER Branco",
+                );
+                append_text(
+                    profiles_menu,
+                    MF_STRING,
+                    CMD_FALLBACK_YELLOW,
+                    "Amarelo RGB CtrlDeck",
+                );
+                append_text(profiles_menu, MF_STRING, CMD_FALLBACK_RAINBOW, "Arco-íris");
+            } else {
+                for (idx, name) in snap.profiles.iter().take(MAX_TRAY_PROFILES).enumerate() {
+                    append_text(profiles_menu, MF_STRING, CMD_PROFILE_BASE + idx, name);
+                }
+            }
+            let lbl = HSTRING::from("Perfis");
+            let _ = AppendMenuW(
+                menu,
+                MF_POPUP,
+                profiles_menu.0 as usize,
+                PCWSTR(lbl.as_ptr()),
+            );
+        }
+
+        // Submenu: Brilho global dos LEDs.
+        if let Ok(bright_menu) = CreatePopupMenu() {
+            for &(id, pct, label) in LED_BRIGHT_PRESETS {
+                let flags = if snap.brightness == pct {
+                    MF_STRING | MF_CHECKED
+                } else {
+                    MF_STRING
+                };
+                append_text(bright_menu, flags, id, label);
+            }
+            let lbl = HSTRING::from(format!("Brilho LEDs ({}%)", snap.brightness));
+            let _ = AppendMenuW(menu, MF_POPUP, bright_menu.0 as usize, PCWSTR(lbl.as_ptr()));
+        }
+
+        // Submenu: Tela LCD.
+        if let Ok(lcd_menu) = CreatePopupMenu() {
+            let mode_txt = format!("Modo atual: {}", snap.lcd_mode_label);
+            append_text(lcd_menu, MF_STRING | MF_GRAYED, 0, &mode_txt);
+            append_text(lcd_menu, MF_STRING, CMD_LCD_DASHBOARD, "Painel ao Vivo");
+            let _ = AppendMenuW(lcd_menu, MF_SEPARATOR, 0, PCWSTR::null());
+            for &(id, pct, label) in LCD_BRIGHT_PRESETS {
+                let flags = if snap.lcd_brightness == pct {
+                    MF_STRING | MF_CHECKED
+                } else {
+                    MF_STRING
+                };
+                append_text(lcd_menu, flags, id, label);
+            }
+            let lbl = HSTRING::from(format!("Tela LCD ({}%)", snap.lcd_brightness));
+            let _ = AppendMenuW(menu, MF_POPUP, lcd_menu.0 as usize, PCWSTR(lbl.as_ptr()));
+        }
+
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(
-            menu,
-            MF_STRING,
-            CMD_OPEN_UI,
-            PCWSTR(w!("Abrir Interface").as_ptr()),
-        );
-        let _ = AppendMenuW(menu, MF_STRING, CMD_EXIT, PCWSTR(w!("Sair").as_ptr()));
+        append_text(menu, MF_STRING, CMD_RECONNECT, "Reconectar Dispositivos");
+        append_text(menu, MF_STRING, CMD_EXIT, "Sair do RGB CtrlDeck");
 
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
@@ -393,5 +513,39 @@ fn launch_ui() {
         if ui_exe.exists() {
             let _ = std::process::Command::new(ui_exe).spawn();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn header_includes_version_and_online_ratio() {
+        let h = format_tray_header("1.2.2", 4, 4);
+        assert_eq!(h, "RGB CtrlDeck v1.2.2  •  4/4 online");
+    }
+
+    #[test]
+    fn command_id_mappings_are_bounded() {
+        assert_eq!(profile_cmd_index(CMD_PROFILE_BASE), Some(0));
+        assert_eq!(
+            profile_cmd_index(CMD_PROFILE_BASE + MAX_TRAY_PROFILES - 1),
+            Some(MAX_TRAY_PROFILES - 1)
+        );
+        assert_eq!(
+            profile_cmd_index(CMD_PROFILE_BASE + MAX_TRAY_PROFILES),
+            None
+        );
+        assert_eq!(profile_cmd_index(CMD_OPEN_UI), None);
+
+        assert_eq!(brightness_from_cmd(CMD_BRIGHT_100), Some(100));
+        assert_eq!(brightness_from_cmd(CMD_BRIGHT_75), Some(75));
+        assert_eq!(brightness_from_cmd(CMD_BRIGHT_10), Some(10));
+        assert_eq!(brightness_from_cmd(CMD_EXIT), None);
+
+        assert_eq!(lcd_brightness_from_cmd(CMD_LCD_BRIGHT_80), Some(80));
+        assert_eq!(lcd_brightness_from_cmd(CMD_LCD_BRIGHT_0), Some(0));
+        assert_eq!(lcd_brightness_from_cmd(CMD_OPEN_UI), None);
     }
 }

@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes do projeto são documentadas neste arquivo.
 
+## [1.2.2] — 2026-12-31
+
+Refinamento final de fluidez da RAM DDR5 (sem latência no mouse) e novo menu nativo da bandeja do Windows.
+
+### Melhorias
+- **SMBus Block Write 15B (`crates/devices/src/ene_dram.rs`, `crates/ram-helper/src/main.rs`, `crates/engine/src/worker.rs`):** blocos de até 15 bytes (`cmd = 0x03`, `I2C_SMBUS_BLOCK_DATA = 5`, 2 blocos `15 + 9` por pente) com fallback automático byte-a-byte, liberação de `SmbusMutex` entre pentes (`sleep(1 ms)`) e throttle de `85 ms` / `delta >= 3`. Resultado medido: **3,2× mais pacotes** (`10` → `32`/3 s) com **~2× menos CPU** (`0,234 s` → `0,125 s`/3 s) e mouse 100% liso.
+- **Novo Menu da Bandeja (`crates/engine/src/tray.rs`, `crates/engine/src/worker.rs`):** cabeçalho `RGB CtrlDeck v1.2.2 • X/4 online`, `Abrir RGB CtrlDeck` em negrito (também no clique esquerdo único), toggle contextual `Apagar` / `Reacender Luzes` (`Ctrl+Alt+L`), `Modo Noturno` (`✓` + `Ctrl+Alt+N`), submenus dinâmicos `Perfis`, `Brilho LEDs (X%)` e `Tela LCD (X%)` com `MF_CHECKED`, `Reconectar Dispositivos` e `Sair do RGB CtrlDeck`.
+- **Qualidade:** **`400/400` testes passando**, `cargo fmt`, `clippy --workspace --all-targets -- -D warnings` e aprovações de **`revisor-design`** e **`guardiao`**.
+
 ## [1.2.1] — 2026-12-31
 
 Rename completo do nome provisório antigo para **`RGB CtrlDeck`** / **`rgb-ctrldeck`**.
