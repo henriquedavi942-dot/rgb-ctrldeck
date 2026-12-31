@@ -2124,15 +2124,15 @@ pub fn run_lcd_worker(
 }
 
 /// Thread dedicada da RAM Asgard DDR5 (ENE SMBus via `rgb-ctrldeck-ram-helper.exe`).
-/// Blocos de 15 bytes (2 blocos/pente) permitem ~12 Hz fluidos (85 ms, delta >= 3)
-/// com baixa latência DPC no chipset AMD PIIX4.
+/// Com `SleepMode_AlwaysSleep` + blocos de 15 bytes (2 blocos/pente), entrega ~15 Hz fluidos
+/// (65 ms, delta >= 2) sem busy-spin no kernel AMD PIIX4.
 pub fn run_ram_worker(
     state: Arc<EngineState>,
     _logger: Arc<RollingLogger>,
     stop_flag: Arc<AtomicBool>,
 ) {
-    const MIN_SEND_INTERVAL: Duration = Duration::from_millis(85);
-    const COLOR_DELTA_THRESHOLD: u8 = 3;
+    const MIN_SEND_INTERVAL: Duration = Duration::from_millis(65);
+    const COLOR_DELTA_THRESHOLD: u8 = 2;
 
     let mut last_sent: Vec<[u8; 3]> = Vec::new();
     let mut last_send_at = Instant::now() - Duration::from_secs(1);

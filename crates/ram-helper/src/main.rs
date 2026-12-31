@@ -62,6 +62,9 @@ const I2C_SMBUS_BYTE_DATA: u64 = 2;
 const I2C_SMBUS_WORD_DATA: u64 = 3;
 const I2C_SMBUS_BLOCK_DATA: u64 = 5;
 const I2C_SMBUS_BLOCK_MAX: usize = 32;
+/// `SleepMode_AlwaysSleep` (`sleepmode.inc` do `PawnIO.Modules`): usa sleep cooperativo
+/// no kernel em vez de busy-spin (`KeStallExecutionProcessor`), evitando travamento do mouse.
+const SLEEP_MODE_ALWAYS_SLEEP: u64 = 2;
 
 type PawnIoOpenFn = unsafe extern "system" fn(handle: *mut HANDLE) -> HRESULT;
 type PawnIoLoadFn =
@@ -142,6 +145,21 @@ impl PawnIoLib {
         if lhr.is_err() {
             return Err(format!("pawnio_load falhou: 0x{:08X}", lhr.0 as u32));
         }
+        // Ativa `SleepMode_AlwaysSleep` se o módulo exportar `ioctl_set_sleep_mode` (SmbusPIIX4.bin).
+        let sleep_in = [SLEEP_MODE_ALWAYS_SLEEP];
+        let mut written = 0usize;
+        // SAFETY: handle válido e recém-carregado; `sleep_in` tem 1 `u64` e `output` é nulo com tamanho 0.
+        let _ = unsafe {
+            (self.f_execute)(
+                session.handle,
+                PCSTR(c"ioctl_set_sleep_mode".as_ptr() as *const u8),
+                sleep_in.as_ptr(),
+                sleep_in.len(),
+                std::ptr::null_mut(),
+                0,
+                &mut written,
+            )
+        };
         Ok(session)
     }
 }

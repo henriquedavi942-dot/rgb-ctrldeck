@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes do projeto são documentadas neste arquivo.
 
+## [1.2.3] — 2026-12-31
+
+Correção de causa raiz de travamento do mouse com RAM DDR5 sincronizada em ~15 Hz e remoção total das teclas de atalho globais.
+
+### Correções
+- **PawnIO `SleepMode_AlwaysSleep` (`crates/ram-helper/src/main.rs`):** ativa `ioctl_set_sleep_mode(2)` após `pawnio_load` no `SmbusPIIX4.bin`, eliminando o busy-spin de kernel (`KeStallExecutionProcessor`) e liberando a CPU/DPC do mouse.
+- **RAM sincronizada e fluida (`crates/engine/src/worker.rs`):** `MIN_SEND_INTERVAL = 65 ms` (~15 Hz) e `COLOR_DELTA_THRESHOLD = 2` com blocos SMBus de 15 bytes (`AverageSmooth`).
+- **Remoção de atalhos globais (`crates/engine/src/tray.rs`, `crates/ui/src/tabs_system.rs`):** removidos `RegisterHotKey`/`UnregisterHotKey`/`WM_HOTKEY` e os rótulos `Ctrl+Alt+L`/`Ctrl+Alt+N`.
+- **Qualidade:** **`400/400` testes passando**, `cargo fmt`, `clippy -D warnings`, revisão local Basalt (`qwen4`) e aprovações de **`revisor-codigo`** e **`guardiao`**.
+
 ## [1.2.2] — 2026-12-31
 
 Refinamento final de fluidez da RAM DDR5 (sem latência no mouse) e novo menu nativo da bandeja do Windows.

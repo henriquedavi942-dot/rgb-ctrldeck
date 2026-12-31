@@ -466,7 +466,6 @@ pub fn draw_system_tab(app: &mut RgbCtrlDeckApp, ctx: &egui::Context) {
                                         enabled: app.startup_enabled,
                                     });
                                 }
-                                ui.label("Atalhos: Ctrl+Alt+L (Luzes) • Ctrl+Alt+N (Noturno)");
                                 ui.checkbox(
                                     &mut app.local_api_enabled,
                                     "API Local & GSI (somente 127.0.0.1)",

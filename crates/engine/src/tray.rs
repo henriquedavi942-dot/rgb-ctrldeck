@@ -9,9 +9,6 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::RemoteDesktop::{
     NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    MOD_ALT, MOD_CONTROL, RegisterHotKey, UnregisterHotKey,
-};
 use windows::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
@@ -20,7 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetCursorPos, GetMessageW, HICON, IDI_APPLICATION, LoadIconW, MF_CHECKED,
     MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, MSG, PostQuitMessage, RegisterClassW,
     SetForegroundWindow, SetMenuDefaultItem, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TrackPopupMenu,
-    TranslateMessage, WM_APP, WM_COMMAND, WM_DESTROY, WM_HOTKEY, WM_LBUTTONDBLCLK, WM_LBUTTONUP,
+    TranslateMessage, WM_APP, WM_COMMAND, WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP,
     WM_POWERBROADCAST, WM_RBUTTONUP, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{HSTRING, PCWSTR, w};
@@ -59,9 +56,6 @@ const CMD_LCD_BRIGHT_0: usize = 1313;
 
 const CMD_PROFILE_BASE: usize = 2000;
 const MAX_TRAY_PROFILES: usize = 16;
-
-const HOTKEY_TOGGLE_LIGHTS: i32 = 1;
-const HOTKEY_TOGGLE_NIGHT: i32 = 2;
 
 const LED_BRIGHT_PRESETS: &[(usize, u8, &str)] = &[
     (CMD_BRIGHT_100, 100, "100%"),
@@ -164,19 +158,6 @@ pub fn run_tray_loop(
         tray_hwnd.store(hwnd.0 as usize, Ordering::Release);
 
         let _ = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
-        // Atalhos globais: Ctrl+Alt+L (alternar luzes) e Ctrl+Alt+N (alternar modo noturno).
-        let _ = RegisterHotKey(
-            hwnd,
-            HOTKEY_TOGGLE_LIGHTS,
-            MOD_CONTROL | MOD_ALT,
-            b'L' as u32,
-        );
-        let _ = RegisterHotKey(
-            hwnd,
-            HOTKEY_TOGGLE_NIGHT,
-            MOD_CONTROL | MOD_ALT,
-            b'N' as u32,
-        );
 
         // MAKEINTRESOURCEW(1): recurso de ícone #1 embutido via assets/brand/app.rc.
         #[allow(clippy::manual_dangling_ptr)]
@@ -209,8 +190,6 @@ pub fn run_tray_loop(
             DispatchMessageW(&msg);
         }
 
-        let _ = UnregisterHotKey(hwnd, HOTKEY_TOGGLE_LIGHTS);
-        let _ = UnregisterHotKey(hwnd, HOTKEY_TOGGLE_NIGHT);
         let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
         let _ = WTSUnRegisterSessionNotification(hwnd);
         tray_hwnd.store(0, Ordering::Release);
@@ -324,16 +303,6 @@ unsafe extern "system" fn wnd_proc(
             }
             LRESULT(1)
         }
-        WM_HOTKEY => {
-            if let Some(ctx) = TRAY_CTX.get() {
-                if wparam.0 == HOTKEY_TOGGLE_LIGHTS as usize {
-                    ctx.state.toggle_lights();
-                } else if wparam.0 == HOTKEY_TOGGLE_NIGHT as usize {
-                    ctx.state.toggle_night_mode();
-                }
-            }
-            LRESULT(0)
-        }
         WM_DESTROY => {
             if let Some(ctx) = TRAY_CTX.get() {
                 ctx.stop_flag.store(true, Ordering::Relaxed);
@@ -388,11 +357,11 @@ unsafe fn show_context_menu(hwnd: HWND) {
         let _ = SetMenuDefaultItem(menu, CMD_OPEN_UI as u32, 0);
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
 
-        // Controles rápidos com atalho global e estado atual.
+        // Controles rápidos com estado atual.
         let toggle_label = if snap.lights_off {
-            "Reacender Luzes\tCtrl+Alt+L"
+            "Reacender Luzes"
         } else {
-            "Apagar Luzes\tCtrl+Alt+L"
+            "Apagar Luzes"
         };
         append_text(menu, MF_STRING, CMD_TOGGLE_LIGHTS, toggle_label);
         let night_flags = if snap.night_mode {
@@ -400,12 +369,7 @@ unsafe fn show_context_menu(hwnd: HWND) {
         } else {
             MF_STRING
         };
-        append_text(
-            menu,
-            night_flags,
-            CMD_TOGGLE_NIGHT,
-            "Modo Noturno\tCtrl+Alt+N",
-        );
+        append_text(menu, night_flags, CMD_TOGGLE_NIGHT, "Modo Noturno");
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
 
         // Submenu: Perfis reais salvos no config.json.
