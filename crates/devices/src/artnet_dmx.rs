@@ -1,6 +1,6 @@
 //! Codec puro do protocolo **Art-Net 4** (`ArtDmx`) do RGB CtrlDeck.
 //!
-//! Módulo 100% determinístico: usa apenas `std` e `rgb95_core::color`.
+//! Módulo 100% determinístico: usa apenas `std` e `rgb_ctrldeck_core::color`.
 //! Nenhum socket real é aberto — a saída é sempre um `Vec<u8>` que pode ser
 //! entregue a um transporte abstrato (ou descartado em testes unitários).
 //!
@@ -18,7 +18,7 @@
 //!
 //! Licença: `GPL-3.0-or-later`.
 
-use rgb95_core::color::{ColorOrder, Rgb};
+use rgb_ctrldeck_core::color::{ColorOrder, Rgb};
 
 /// Porta UDP padrão do Art-Net.
 pub const ARTNET_PORT: u16 = 6454;

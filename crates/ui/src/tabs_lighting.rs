@@ -7,11 +7,11 @@
 #![allow(clippy::items_after_test_module)]
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, Vec2};
-use rgb95_core::{
+use rgb_ctrldeck_core::{
     ChannelConfig, EffectKind, FiveRowsStrimerParams, IpcRequest, LoadMetric, Rgb, RowSubEffect,
 };
 
-use crate::Rgb95App;
+use crate::RgbCtrlDeckApp;
 use crate::theme::{ButtonStyle, brutal_panel, current_palette, title_text, win95_button};
 
 const SUB_EFFECTS: [RowSubEffect; 7] = [
@@ -74,7 +74,7 @@ fn color_edit_rgb(ui: &mut egui::Ui, label: &str, rgb: &mut Rgb) -> bool {
     changed
 }
 
-pub fn draw_lighting_tab(app: &mut Rgb95App, ctx: &egui::Context) {
+pub fn draw_lighting_tab(app: &mut RgbCtrlDeckApp, ctx: &egui::Context) {
     let pal = current_palette(ctx);
 
     // ── Barra rápida inferior (Brilho + Hz) ──
@@ -253,7 +253,7 @@ fn clamp_strimer_speed(v: f32) -> f32 {
 /// Cópia base imutável dos parâmetros Strimer.
 /// O fator de velocidade nunca é aplicado sobre esta base, evitando
 /// crescimento exponencial acumulado entre chamadas consecutivas.
-fn strimer_base_params(app: &Rgb95App) -> FiveRowsStrimerParams {
+fn strimer_base_params(app: &RgbCtrlDeckApp) -> FiveRowsStrimerParams {
     app.strimer_params.clone()
 }
 
@@ -405,7 +405,7 @@ fn clamp_finite(v: f32, min: f32, max: f32) -> f32 {
     }
 }
 
-fn build_effect_for_idx(app: &Rgb95App) -> IpcRequest {
+fn build_effect_for_idx(app: &RgbCtrlDeckApp) -> IpcRequest {
     // Sanitização defensiva: nenhum campo numérico de `EffectKind` pode receber
     // NaN/Inf. Os limites seguem exatamente os ranges dos sliders da UI.
     let speed = clamp_finite(app.speed, SPEED_MIN, SPEED_MAX);
@@ -487,7 +487,7 @@ fn build_effect_for_idx(app: &Rgb95App) -> IpcRequest {
     }
 }
 
-fn draw_global_inspector(app: &mut Rgb95App, ui: &mut egui::Ui) {
+fn draw_global_inspector(app: &mut RgbCtrlDeckApp, ui: &mut egui::Ui) {
     let names = [
         (0, "STRIMER Branco"),
         (1, "STRIMER Laranja"),
@@ -779,7 +779,7 @@ fn draw_strimer_editor(p: &mut FiveRowsStrimerParams, ui: &mut egui::Ui) -> bool
     dirty
 }
 
-fn draw_channel_inspector(app: &mut Rgb95App, ui: &mut egui::Ui, ch: u8) {
+fn draw_channel_inspector(app: &mut RgbCtrlDeckApp, ui: &mut egui::Ui, ch: u8) {
     if win95_button(ui, "← Voltar para Global", ButtonStyle::Default).clicked() {
         app.selected_channel = None;
         return;

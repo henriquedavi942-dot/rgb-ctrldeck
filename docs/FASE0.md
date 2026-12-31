@@ -8,7 +8,7 @@
 ## 1. Regras Globais, Ambiente e Ferramentas
 - Regras globais (`<RULE[user_global]>`) lidas e respeitadas integralmente; arquivos soltos `~/.gemini/GEMINI.md`, `~/.gemini/AGENTS.md` e `~/.gemini/config/rules/` não existiam no sistema.
 - Prompt inicial salvo em [`docs/PROMPT.md`](PROMPT.md). Regras permanentes condensadas em [`AGENTS.md`](../AGENTS.md) (**5.034 caracteres**, abaixo do limite de 10.000) com a **Seção 7 (Basalt primeiro)** completa, e detalhes em `.agents/rules/`.
-- Backup externo do SignalRGB salvo **fora do repositório** em `Documents\RGB95_Backups\signalrgb_fase0\` (`HKCU_SignalRgb.reg` = 842 KB + pasta `WhirlwindFX`). Apps originais mantidos intactos como plano B.
+- Backup externo do SignalRGB salvo **fora do repositório** em `Documents\RGB CtrlDeck_Backups\signalrgb_fase0\` (`HKCU_SignalRgb.reg` = 842 KB + pasta `WhirlwindFX`). Apps originais mantidos intactos como plano B.
 - **Confirmação de subagentes:** subagentes do Antigravity usam modelos em nuvem (`inherit`, `flash_lite`, `flash`, `pro`), **não** o Basalt diretamente. Os 7 subagentes em `.agents/agents/` foram configurados com `flash` nos revisores (fazendo primeira passada no Basalt) e `pro` no Guardião e revisão final.
 
 ### Ferramentas Disponíveis vs. Ausentes
@@ -49,7 +49,7 @@ Resumo das medições reais em [`docs/PERF.md`](PERF.md):
 ## 4. Inventário Completo de Hardware (Somente Leitura)
 *(Números de série omitidos por privacidade — Seção 10.)*
 
-| Dispositivo | VID:PID / ID PCI | Interface | Quem controla hoje | Controlável no RGB95? |
+| Dispositivo | VID:PID / ID PCI | Interface | Quem controla hoje | Controlável no RGB CtrlDeck? |
 |---|---|---|---|---|
 | **DeepRGB E8 F** | `2023:1408` | USB HID (if 0/2) | SignalRGB / DRGBmod | **Sim — Fase 1** (8 canais, protocolo confirmado) |
 | **Jungle Leopard Pro Flow 240 LCD** | **`33C3:7788`** | USB CDC-ACM (`COM4`, 2 Mbps) | Jungle Leopard Display | **Sim — Fase 1** (960×480 JPEG, protocolo confirmado) |
@@ -83,7 +83,7 @@ Resumo das medições reais em [`docs/PERF.md`](PERF.md):
    - `deeprgb_e8` (`2023:1408`, 8 canais, firmware query `0x02`, `0xBB`/`0xAA`, `dirty-only`).
    - `jungle_leopard_lcd` (`33C3:7788` e `0x7792`, `2_000_000` baud, `getDeviceInfo 0x06`, `setLight 0x03`, keepalive `0x11`, quadro JPEG `dirty-only`).
 3. Implementar `core` (tipos de cor, efeitos básicos: fixo, respiração, ciclo, arco-íris, onda, cometa, cintilar) e `engine` (processo sem janela com ícone na bandeja + named pipe restrito ao usuário + desligar ao bloquear/suspender + reconexão automática).
-4. Implementar `cli` mínimo (`rgb95-cli status`, `color`, `effect`, `brightness`, `lcd-image`, `--mock`).
+4. Implementar `cli` mínimo (`rgb-ctrldeck-cli status`, `color`, `effect`, `brightness`, `lcd-image`, `--mock`).
 5. **Loop de revisão:** `fmt` + `clippy -D warnings` + `test` + `build --release` + `revisor-codigo` (`flash`) + `auditor-desempenho` (`flash`, Basalt descarregado) + `guardiao` (`pro`).
 6. **Rodada única de testes físicos (com seu OK):**
    - Fechar `SignalRGB` e `Jungle Leopard Display`.

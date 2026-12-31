@@ -7,12 +7,12 @@
 #![allow(clippy::items_after_test_module)]
 
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, Vec2};
-use rgb95_core::{
+use rgb_ctrldeck_core::{
     IpcRequest, LcdColorCalibration, LcdLayerKind, LcdLayoutPreset, LcdMode, LcdRotation, LcdStyle,
     LcdThemeMode,
 };
 
-use crate::Rgb95App;
+use crate::RgbCtrlDeckApp;
 use crate::theme::{
     ButtonStyle, brutal_panel, centered_content, current_palette, title_text, win95_button,
 };
@@ -66,7 +66,7 @@ mod tests {
     }
 }
 
-pub fn draw_lcd_tab(app: &mut Rgb95App, ctx: &egui::Context) {
+pub fn draw_lcd_tab(app: &mut RgbCtrlDeckApp, ctx: &egui::Context) {
     // Sanitização defensiva no início do frame: qualquer caminho externo que
     // recrie/reduza `layers` (preset, remoção de camada, release perdido) deixa
     // o índice obsoleto; aqui ele é invalidado antes de qualquer uso.
@@ -463,7 +463,7 @@ pub fn draw_lcd_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                     if win95_button(ui, "+ Painel (10s)", ButtonStyle::Default)
                                         .clicked()
                                     {
-                                        app.lcd_scene.playlist.push(rgb95_core::PlaylistEntry {
+                                        app.lcd_scene.playlist.push(rgb_ctrldeck_core::PlaylistEntry {
                                             label: "Painel ao Vivo".to_string(),
                                             mode_tag: "dashboard".to_string(),
                                             duration_secs: 10,
@@ -473,7 +473,7 @@ pub fn draw_lcd_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                     if win95_button(ui, "+ Teste (5s)", ButtonStyle::Default)
                                         .clicked()
                                     {
-                                        app.lcd_scene.playlist.push(rgb95_core::PlaylistEntry {
+                                        app.lcd_scene.playlist.push(rgb_ctrldeck_core::PlaylistEntry {
                                             label: "Padrão de Teste".to_string(),
                                             mode_tag: "test".to_string(),
                                             duration_secs: 5,

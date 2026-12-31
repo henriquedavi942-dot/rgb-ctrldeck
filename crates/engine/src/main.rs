@@ -12,15 +12,62 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
-use rgb95_core::EngineConfig;
+use rgb_ctrldeck_core::EngineConfig;
 
 use crate::logger::RollingLogger;
 use crate::worker::EngineState;
+
+/// Copia configurações e módulos PawnIO da pasta legada `%LOCALAPPDATA%\RGB95`
+/// para `%LOCALAPPDATA%\RGBCtrlDeck` na primeira execução após o rename.
+/// Mantém a pasta antiga intacta como backup.
+fn migrate_legacy_data_dir() {
+    let Some(base) = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from) else {
+        return;
+    };
+    let legacy = base.join("RGB95");
+    let target = base.join("RGBCtrlDeck");
+    if !legacy.is_dir() || target.join("config.json").is_file() {
+        return;
+    }
+    if std::fs::create_dir_all(&target).is_err() {
+        return;
+    }
+    for name in [
+        "config.json",
+        "layout.json",
+        "lcd_scene.json",
+        "ui_prefs.json",
+    ] {
+        let src = legacy.join(name);
+        let dst = target.join(name);
+        if src.is_file() && !dst.exists() {
+            let _ = std::fs::copy(&src, &dst);
+        }
+    }
+    let legacy_pawnio = legacy.join("pawnio");
+    let target_pawnio = target.join("pawnio");
+    if legacy_pawnio.is_dir()
+        && std::fs::create_dir_all(&target_pawnio).is_ok()
+        && let Ok(entries) = std::fs::read_dir(&legacy_pawnio)
+    {
+        for entry in entries.flatten() {
+            let src = entry.path();
+            if src.is_file() {
+                let dst = target_pawnio.join(entry.file_name());
+                if !dst.exists() {
+                    let _ = std::fs::copy(&src, &dst);
+                }
+            }
+        }
+    }
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mock_mode = args.iter().any(|a| a == "--mock");
     let headless = args.iter().any(|a| a == "--headless");
+
+    migrate_legacy_data_dir();
 
     let logger = Arc::new(RollingLogger::new(RollingLogger::default_path()));
     let cfg_path = EngineConfig::default_path();
@@ -29,7 +76,7 @@ fn main() {
     logger.log(
         "INFO",
         &format!(
-            "Iniciando rgb95-engine (mock={mock_mode}, headless={headless}, total_leds={})",
+            "Iniciando rgb-ctrldeck-engine (mock={mock_mode}, headless={headless}, total_leds={})",
             config.total_leds()
         ),
     );
@@ -72,7 +119,7 @@ fn main() {
         let logger = Arc::clone(&logger);
         let stop_flag = Arc::clone(&stop_flag);
         thread::Builder::new()
-            .name("rgb95-rgb".to_string())
+            .name("rgb-ctrldeck-rgb".to_string())
             .spawn(move || worker::run_rgb_worker(state, logger, stop_flag))
             .expect("Falha ao criar thread RGB")
     };
@@ -82,7 +129,7 @@ fn main() {
         let logger = Arc::clone(&logger);
         let stop_flag = Arc::clone(&stop_flag);
         thread::Builder::new()
-            .name("rgb95-lcd".to_string())
+            .name("rgb-ctrldeck-lcd".to_string())
             .spawn(move || worker::run_lcd_worker(state, logger, stop_flag))
             .expect("Falha ao criar thread LCD")
     };
@@ -92,7 +139,7 @@ fn main() {
         let logger = Arc::clone(&logger);
         let stop_flag = Arc::clone(&stop_flag);
         thread::Builder::new()
-            .name("rgb95-ram".to_string())
+            .name("rgb-ctrldeck-ram".to_string())
             .spawn(move || worker::run_ram_worker(state, logger, stop_flag))
             .expect("Falha ao criar thread RAM")
     };
@@ -102,7 +149,7 @@ fn main() {
         let logger = Arc::clone(&logger);
         let stop_flag = Arc::clone(&stop_flag);
         thread::Builder::new()
-            .name("rgb95-auto-profile".to_string())
+            .name("rgb-ctrldeck-auto-profile".to_string())
             .spawn(move || worker::run_profile_auto_watcher(state, logger, stop_flag))
             .expect("Falha ao criar thread auto-perfil")
     };
@@ -123,7 +170,7 @@ fn main() {
         let logger = Arc::clone(&logger);
         let stop_flag = Arc::clone(&stop_flag);
         thread::Builder::new()
-            .name("rgb95-pipe".to_string())
+            .name("rgb-ctrldeck-pipe".to_string())
             .spawn(move || pipe::run_pipe_server(state, logger, stop_flag, on_shutdown))
             .expect("Falha ao criar thread IPC")
     };
@@ -147,7 +194,7 @@ fn main() {
     let _ = lcd_handle.join();
     let _ = ram_handle.join();
     let _ = auto_handle.join();
-    logger.log("INFO", "rgb95-engine encerrado");
+    logger.log("INFO", "rgb-ctrldeck-engine encerrado");
 }
 
 /// Valida as configurações da API local antes de iniciar o servidor.

@@ -5,7 +5,7 @@ use std::os::windows::io::FromRawHandle;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rgb95_core::{IpcRequest, IpcResponse, PIPE_NAME};
+use rgb_ctrldeck_core::{IpcRequest, IpcResponse, PIPE_NAME};
 use windows::Win32::Foundation::{CloseHandle, ERROR_PIPE_CONNECTED, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -323,7 +323,7 @@ pub fn send_once_blocking(req: &IpcRequest) -> Result<IpcResponse, String> {
         .read(true)
         .write(true)
         .open(PIPE_NAME)
-        .map_err(|e| format!("Não foi possível conectar ao rgb95-engine: {e}"))?;
+        .map_err(|e| format!("Não foi possível conectar ao rgb-ctrldeck-engine: {e}"))?;
     let mut line = serde_json::to_string(req).map_err(|e| e.to_string())?;
     line.push('\n');
     file.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
@@ -346,14 +346,14 @@ fn _unused_raw_handle_marker(_: std::fs::File) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rgb95_core::EngineConfig;
+    use rgb_ctrldeck_core::EngineConfig;
 
     #[test]
     fn persistent_pipe_handles_30_rapid_requests() {
-        let pipe_name = format!(r"\\.\pipe\rgb95-ipc-test-{}", std::process::id());
+        let pipe_name = format!(r"\\.\pipe\rgb-ctrldeck-ipc-test-{}", std::process::id());
         let state = Arc::new(EngineState::new(true, EngineConfig::default()));
         let logger = Arc::new(RollingLogger::new(
-            std::env::temp_dir().join(format!("rgb95-pipe-test-{}.log", std::process::id())),
+            std::env::temp_dir().join(format!("rgb-ctrldeck-pipe-test-{}.log", std::process::id())),
         ));
         let stop = Arc::new(AtomicBool::new(false));
         let stop_cb = Arc::clone(&stop);

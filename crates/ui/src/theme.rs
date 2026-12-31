@@ -93,7 +93,7 @@ impl UiThemeMode {
         lookup: impl Fn(&str) -> Option<std::ffi::OsString>,
     ) -> Option<std::path::PathBuf> {
         let base = Self::config_base_from(lookup)?;
-        Some(base.join("RGB95").join("ui_prefs.json"))
+        Some(base.join("RGBCtrlDeck").join("ui_prefs.json"))
     }
 
     pub fn load_saved() -> Self {
@@ -150,7 +150,7 @@ mod tests {
         let base = if cfg!(windows) {
             "C:/Users/dev/AppData/Local"
         } else {
-            "/tmp/rgb95-local"
+            "/tmp/rgb-ctrldeck-local"
         };
         let path = UiThemeMode::prefs_path_with(|key| match key {
             "LOCALAPPDATA" => Some(std::ffi::OsString::from(base)),
@@ -163,7 +163,7 @@ mod tests {
             "prefixo inesperado: {}",
             path.display()
         );
-        assert!(sufixo(&path).ends_with("RGB95/ui_prefs.json"));
+        assert!(sufixo(&path).ends_with("RGBCtrlDeck/ui_prefs.json"));
     }
 
     #[test]
@@ -184,7 +184,7 @@ mod tests {
             "prefixo inesperado: {}",
             path.display()
         );
-        assert!(sufixo(&path).ends_with("/.config/RGB95/ui_prefs.json"));
+        assert!(sufixo(&path).ends_with("/.config/RGBCtrlDeck/ui_prefs.json"));
     }
 
     #[test]
@@ -210,7 +210,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let path = dir.join(format!("rgb95-ui-prefs-{nanos}.json"));
+        let path = dir.join(format!("rgb-ctrldeck-ui-prefs-{nanos}.json"));
         UiThemeMode::OledPure.save_to(Some(path.clone()));
         assert_eq!(
             UiThemeMode::load_saved_from(Some(path.clone())),
@@ -235,7 +235,7 @@ mod tests {
     fn caminho_real_do_env_e_ou_none_ou_absoluto() {
         if let Some(path) = UiThemeMode::prefs_path() {
             assert!(path.is_absolute());
-            assert!(path.ends_with("RGB95/ui_prefs.json"));
+            assert!(path.ends_with("RGBCtrlDeck/ui_prefs.json"));
         }
     }
 }
@@ -297,7 +297,7 @@ pub fn palette_for(mode: UiThemeMode) -> UiPalette {
 
 pub fn current_palette(ctx: &egui::Context) -> UiPalette {
     let mode = ctx
-        .data(|d| d.get_temp::<UiThemeMode>(egui::Id::new("rgb95_theme_mode")))
+        .data(|d| d.get_temp::<UiThemeMode>(egui::Id::new("rgb_ctrldeck_theme_mode")))
         .unwrap_or_default();
     palette_for(mode)
 }
@@ -330,7 +330,7 @@ pub fn install_fonts(ctx: &egui::Context) {
 }
 
 pub fn apply_theme(ctx: &egui::Context, mode: UiThemeMode) {
-    ctx.data_mut(|d| d.insert_temp(egui::Id::new("rgb95_theme_mode"), mode));
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("rgb_ctrldeck_theme_mode"), mode));
     let pal = palette_for(mode);
 
     let mut style = (*ctx.style()).clone();

@@ -13,7 +13,7 @@ tools:
   - manage_task
 ---
 
-# Orquestrador — RGB95
+# Orquestrador — RGB CtrlDeck
 
 Responda sempre em **pt-BR**.
 

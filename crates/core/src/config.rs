@@ -290,12 +290,12 @@ impl EngineConfig {
     /// Teto defensivo de LEDs por canal (mesmo limite aplicado em `sanitize`).
     pub const MAX_LEDS_PER_CHANNEL: usize = 132;
 
-    /// Caminho padrão em `%LOCALAPPDATA%\RGB95\config.json`.
+    /// Caminho padrão em `%LOCALAPPDATA%\RGBCtrlDeck\config.json`.
     pub fn default_path() -> PathBuf {
         let base = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));
-        base.join("RGB95").join("config.json")
+        base.join("RGBCtrlDeck").join("config.json")
     }
 
     pub fn load_or_default(path: &Path) -> Self {
@@ -480,7 +480,8 @@ mod tests {
             .unwrap_or(0);
 
         // Caso 1: array explicitamente vazio.
-        let empty_path = std::env::temp_dir().join(format!("rgb95-config-empty-{unique}.json"));
+        let empty_path =
+            std::env::temp_dir().join(format!("rgb-ctrldeck-config-empty-{unique}.json"));
         fs::write(&empty_path, r#"{"channels":[]}"#).expect("falha ao gravar config de teste");
         let loaded = EngineConfig::load_or_default(&empty_path);
         let _ = fs::remove_file(&empty_path);
@@ -494,7 +495,8 @@ mod tests {
         }
 
         // Caso 2: chave `channels` totalmente ausente.
-        let missing_path = std::env::temp_dir().join(format!("rgb95-config-missing-{unique}.json"));
+        let missing_path =
+            std::env::temp_dir().join(format!("rgb-ctrldeck-config-missing-{unique}.json"));
         fs::write(&missing_path, r#"{"brightness": 42}"#).expect("falha ao gravar config de teste");
         let loaded2 = EngineConfig::load_or_default(&missing_path);
         let _ = fs::remove_file(&missing_path);
@@ -525,7 +527,8 @@ mod tests {
         let default_brightness = EngineConfig::default().brightness;
 
         // Caso 1: arquivo inexistente -> default, sem criar arquivo anexo.
-        let missing = std::env::temp_dir().join(format!("rgb95-config-absent-{unique}.json"));
+        let missing =
+            std::env::temp_dir().join(format!("rgb-ctrldeck-config-absent-{unique}.json"));
         let missing_backup = corrupt_backup_path(&missing);
         let _ = fs::remove_file(&missing);
         let _ = fs::remove_file(&missing_backup);
@@ -535,7 +538,7 @@ mod tests {
         assert!(!missing_backup.exists());
 
         // Caso 2: arquivo existente com JSON inválido -> default + backup.
-        let path = std::env::temp_dir().join(format!("rgb95-config-corrupt-{unique}.json"));
+        let path = std::env::temp_dir().join(format!("rgb-ctrldeck-config-corrupt-{unique}.json"));
         let backup = corrupt_backup_path(&path);
         let raw = "{não json";
         fs::write(&path, raw).expect("falha ao gravar config corrompida de teste");
@@ -598,7 +601,7 @@ mod tests {
             .unwrap_or(0);
         let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "rgb95-config-huge-{}-{unique}-{seq}.json",
+            "rgb-ctrldeck-config-huge-{}-{unique}-{seq}.json",
             std::process::id()
         ));
         let _guard = TempConfigGuard(path.clone());
@@ -626,7 +629,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let path = std::env::temp_dir().join(format!("rgb95-config-test-{unique}.json"));
+        let path = std::env::temp_dir().join(format!("rgb-ctrldeck-config-test-{unique}.json"));
         let tmp = path.with_extension("json.tmp");
 
         let cfg = EngineConfig {

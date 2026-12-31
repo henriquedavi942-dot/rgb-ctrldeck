@@ -1,11 +1,11 @@
-# Licenças, Clean-Room e Publicação — RGB95
+# Licenças, Clean-Room e Publicação — RGB CtrlDeck
 
 ## Licença
 - Projeto sob **GPL-3.0-or-later** (compatível com portes do OpenRGB em GPL-2.0-or-later). Manter créditos e cabeçalhos de origem quando portar drivers do OpenRGB.
 - **EOne-Screen** (`CC BY-NC-SA 4.0`) e **jungle-leopard-display** (sem licença visível): usar **somente** como referência de protocolo. Escrever todo o código do zero e creditar nos docs/README.
 
 ## Repositório GitHub
-- Começar sempre **privado** (`henriquedavi942-dot/rgb95`).
+- Começar sempre **privado** (`henriquedavi942-dot/rgb-ctrldeck`).
 - Commits pequenos e push frequente.
 - Tornar público somente após: (1) primeira versão funcionando, (2) revisão do Guardião = APROVADO, (3) OK explícito do usuário.
 

@@ -51,7 +51,7 @@ pub fn set_startup_enabled(enabled: bool) -> Result<(), String> {
 
     if enabled {
         let exe = std::env::current_exe()
-            .map_err(|e| format!("Falha ao localizar rgb95-engine.exe: {e}"))?;
+            .map_err(|e| format!("Falha ao localizar rgb-ctrldeck-engine.exe: {e}"))?;
         let quoted = format!("\"{}\"", exe.display());
         let wide: Vec<u16> = quoted.encode_utf16().chain(std::iter::once(0)).collect();
         let bytes =

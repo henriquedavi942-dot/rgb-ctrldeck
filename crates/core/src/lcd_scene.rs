@@ -1883,12 +1883,12 @@ impl Default for LcdSceneConfig {
 }
 
 impl LcdSceneConfig {
-    /// Caminho padrão em `%LOCALAPPDATA%\RGB95\lcd_scene.json`.
+    /// Caminho padrão em `%LOCALAPPDATA%\RGBCtrlDeck\lcd_scene.json`.
     pub fn default_path() -> PathBuf {
         let base = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));
-        base.join("RGB95").join("lcd_scene.json")
+        base.join("RGBCtrlDeck").join("lcd_scene.json")
     }
 
     pub fn load_or_default(path: &Path) -> Self {
@@ -2019,7 +2019,7 @@ mod tests {
             layers: Vec::new(),
             ..Default::default()
         };
-        let path = std::env::temp_dir().join("rgb95_legacy_lcd_test.json");
+        let path = std::env::temp_dir().join("rgb_ctrldeck_legacy_lcd_test.json");
         legacy.save(&path).unwrap();
         let loaded = LcdSceneConfig::load_or_default(&path);
         let _ = fs::remove_file(&path);

@@ -1,4 +1,4 @@
-//! Tarefa agendada do Windows para iniciar `rgb95-sensor-helper.exe --serve`
+//! Tarefa agendada do Windows para iniciar `rgb-ctrldeck-sensor-helper.exe --serve`
 //! automaticamente no logon com privilégios elevados (sem pop-up de UAC).
 
 use std::os::windows::process::CommandExt;
@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use std::process::Command;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-pub const TASK_NAME: &str = "RGB95-SensorHelper";
-pub const RAM_TASK_NAME: &str = "RGB95-RamHelper";
+pub const TASK_NAME: &str = "RGBCtrlDeck-SensorHelper";
+pub const RAM_TASK_NAME: &str = "RGBCtrlDeck-RamHelper";
 
 fn schtasks_path() -> PathBuf {
     let root = std::env::var_os("SystemRoot")
@@ -48,9 +48,11 @@ pub fn set_sensor_task_enabled(enabled: bool) -> Result<String, String> {
         .ok()
         .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
         .ok_or_else(|| "Pasta do executável indisponível".to_string())?;
-    let helper = exe_dir.join("rgb95-sensor-helper.exe");
+    let helper = exe_dir.join("rgb-ctrldeck-sensor-helper.exe");
     if !helper.is_file() {
-        return Err("rgb95-sensor-helper.exe não encontrado na pasta de release".to_string());
+        return Err(
+            "rgb-ctrldeck-sensor-helper.exe não encontrado na pasta de release".to_string(),
+        );
     }
     let helper_str = helper.to_string_lossy();
     let tr = format!("\"{helper_str}\" --serve");
@@ -67,7 +69,7 @@ pub fn set_sensor_task_enabled(enabled: bool) -> Result<String, String> {
             .args(["/Run", "/TN", TASK_NAME])
             .creation_flags(CREATE_NO_WINDOW)
             .output();
-        let ram_helper = exe_dir.join("rgb95-ram-helper.exe");
+        let ram_helper = exe_dir.join("rgb-ctrldeck-ram-helper.exe");
         if ram_helper.is_file() {
             let ram_tr = format!("\"{}\" --serve", ram_helper.to_string_lossy());
             let _ = Command::new(&schtasks)
@@ -96,7 +98,7 @@ pub fn set_sensor_task_enabled(enabled: bool) -> Result<String, String> {
     let params = format!(
         "/Create /TN \"{TASK_NAME}\" /TR \"\\\"{helper_str}\\\" --serve\" /SC ONLOGON /RL HIGHEST /F"
     );
-    let ram_helper = exe_dir.join("rgb95-ram-helper.exe");
+    let ram_helper = exe_dir.join("rgb-ctrldeck-ram-helper.exe");
     if ram_helper.is_file() {
         let ram_params = format!(
             "/Create /TN \"{RAM_TASK_NAME}\" /TR \"\\\"{}\\\" --serve\" /SC ONLOGON /RL HIGHEST /F",

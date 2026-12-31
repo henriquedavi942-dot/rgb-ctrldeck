@@ -1,4 +1,4 @@
-//! Log rotativo leve em `%LOCALAPPDATA%\RGB95\logs\engine.log` (rotação em 1 MB).
+//! Log rotativo leve em `%LOCALAPPDATA%\RGBCtrlDeck\logs\engine.log` (rotação em 1 MB).
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -39,7 +39,7 @@ impl RollingLogger {
         let base = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));
-        base.join("RGB95").join("logs").join("engine.log")
+        base.join("RGBCtrlDeck").join("logs").join("engine.log")
     }
 
     pub fn new(path: PathBuf) -> Self {
@@ -100,7 +100,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn tmp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rgb95_logger_{tag}"));
+        let dir = std::env::temp_dir().join(format!("rgb_ctrldeck_logger_{tag}"));
         let _ = fs::create_dir_all(&dir);
         dir
     }

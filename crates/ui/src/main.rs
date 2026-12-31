@@ -12,7 +12,7 @@ mod theme;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Margin, Stroke, ViewportCommand};
-use rgb95_core::{
+use rgb_ctrldeck_core::{
     CanvasLayout, ChannelConfig, ColorMode, ColorfulSyncMode, DeviceStatus, FiveRowsStrimerParams,
     IpcRequest, LcdSceneConfig, LoadMetric, Profile, Rgb,
 };
@@ -128,7 +128,7 @@ fn current_process_ram_mb() -> f32 {
     }
 }
 
-pub struct Rgb95App {
+pub struct RgbCtrlDeckApp {
     pub bridge: ipc_client::UiIpcBridge,
     pub active_tab: AppTab,
     pub sidebar_collapsed: bool,
@@ -203,7 +203,7 @@ pub struct Rgb95App {
     pub show_api_token: bool,
 }
 
-impl Rgb95App {
+impl RgbCtrlDeckApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let initial_theme = UiThemeMode::load_saved();
         theme::install_fonts(&cc.egui_ctx);
@@ -489,7 +489,7 @@ impl Rgb95App {
     }
 }
 
-impl eframe::App for Rgb95App {
+impl eframe::App for RgbCtrlDeckApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if ctx.input(|i| i.viewport().minimized == Some(true)) {
             ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -519,7 +519,7 @@ impl eframe::App for Rgb95App {
         let rail_w = if collapsed { 68.0 } else { 212.0 };
 
         // ── Sidebar Vertical de Navegação (ícones vetoriais, zero `?`, sem cortes) ──
-        egui::SidePanel::left("rgb95_nav_rail")
+        egui::SidePanel::left("rgb_ctrldeck_nav_rail")
             .exact_width(rail_w)
             .resizable(false)
             .frame(
@@ -756,6 +756,6 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "RGB CtrlDeck",
         options,
-        Box::new(|cc| Ok(Box::new(Rgb95App::new(cc)))),
+        Box::new(|cc| Ok(Box::new(RgbCtrlDeckApp::new(cc)))),
     )
 }

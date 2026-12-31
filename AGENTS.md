@@ -1,4 +1,4 @@
-# RGB95 — Regras Permanentes do Projeto
+# RGB CtrlDeck — Regras Permanentes do Projeto
 
 Responda sempre em **português do Brasil (pt-BR)**. Regras globais do usuário (`<RULE[user_global]>`) vencem em caso de conflito; se envolver segurança do hardware ou publicação, pergunte antes.
 

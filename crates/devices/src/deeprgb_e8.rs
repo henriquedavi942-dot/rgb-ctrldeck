@@ -6,7 +6,7 @@
 //! Não implementa gravação de firmware/bootloader nem controle de ventoinhas.
 
 use hidapi::{HidApi, HidDevice};
-use rgb95_core::{ColorMode, Rgb};
+use rgb_ctrldeck_core::{ColorMode, Rgb};
 
 pub const VID: u16 = 0x2023;
 pub const PID_E8F: u16 = 0x1408;

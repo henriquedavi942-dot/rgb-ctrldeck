@@ -9,7 +9,7 @@ tools:
   - run_command
 ---
 
-# Revisor de Design e Usabilidade — RGB95
+# Revisor de Design e Usabilidade — RGB CtrlDeck
 
 Responda sempre em **pt-BR**.
 

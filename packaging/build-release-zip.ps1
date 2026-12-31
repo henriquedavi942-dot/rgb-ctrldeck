@@ -15,11 +15,11 @@ $zipPath = Join-Path $distDir "RGB-CtrlDeck-v$version-win64.zip"
 $shaPath = "$zipPath.sha256"
 
 $binaries = @(
-    'rgb95-engine.exe',
-    'rgb95-ui.exe',
-    'rgb95-cli.exe',
-    'rgb95-sensor-helper.exe',
-    'rgb95-ram-helper.exe'
+    'rgb-ctrldeck-engine.exe',
+    'rgb-ctrldeck-ui.exe',
+    'rgb-ctrldeck-cli.exe',
+    'rgb-ctrldeck-sensor-helper.exe',
+    'rgb-ctrldeck-ram-helper.exe'
 )
 
 foreach ($bin in $binaries) {

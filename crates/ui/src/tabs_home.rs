@@ -2,14 +2,14 @@
 //! perfis rápidos e previews compactos lado a lado (LEDs + LCD).
 
 use eframe::egui::{self, Stroke};
-use rgb95_core::IpcRequest;
+use rgb_ctrldeck_core::IpcRequest;
 
 use crate::theme::{
     ButtonStyle, brutal_panel, centered_content, current_palette, title_text, win95_button,
 };
-use crate::{AppTab, Rgb95App};
+use crate::{AppTab, RgbCtrlDeckApp};
 
-pub fn draw_home_tab(app: &mut Rgb95App, ctx: &egui::Context) {
+pub fn draw_home_tab(app: &mut RgbCtrlDeckApp, ctx: &egui::Context) {
     let pal = current_palette(ctx);
     egui::CentralPanel::default()
         .frame(

@@ -1,4 +1,4 @@
-# Segurança do Hardware — RGB95
+# Segurança do Hardware — RGB CtrlDeck
 
 Regras invioláveis:
 1. Nunca grave firmware ou bootloader.

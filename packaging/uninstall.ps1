@@ -5,13 +5,13 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $installDir = Join-Path $env:LOCALAPPDATA 'RGB CtrlDeck'
-$configDir = Join-Path $env:LOCALAPPDATA 'RGB95'
+$configDir = Join-Path $env:LOCALAPPDATA 'RGBCtrlDeck'
 $programsDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $runKeyPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 Write-Host "Encerrando RGB CtrlDeck (ui/engine/helpers)..."
-Stop-Process -Name 'rgb95-ui', 'rgb95-engine' -Force -ErrorAction SilentlyContinue
-foreach ($helper in @('rgb95-sensor-helper', 'rgb95-ram-helper')) {
+Stop-Process -Name 'rgb-ctrldeck-ui', 'rgb-ctrldeck-engine' -Force -ErrorAction SilentlyContinue
+foreach ($helper in @('rgb-ctrldeck-sensor-helper', 'rgb-ctrldeck-ram-helper')) {
     if (Get-Process -Name $helper -ErrorAction SilentlyContinue) {
         try {
             Stop-Process -Name $helper -Force -ErrorAction Stop
@@ -22,7 +22,7 @@ foreach ($helper in @('rgb95-sensor-helper', 'rgb95-ram-helper')) {
 }
 Start-Sleep -Seconds 1
 
-foreach ($task in @('RGB95-SensorHelper', 'RGB95-RamHelper')) {
+foreach ($task in @('RGBCtrlDeck-SensorHelper', 'RGBCtrlDeck-RamHelper')) {
     schtasks /Delete /TN $task /F 2>$null | Out-Null
     if ($LASTEXITCODE -ne 0) {
         $check = schtasks /Query /TN $task 2>$null

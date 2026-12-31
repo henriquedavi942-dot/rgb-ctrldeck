@@ -3,7 +3,7 @@
 //! Nenhum socket real é aberto: o envio passa pela trait `UdpTransport`,
 //! com `MockUdpTransport` em memória para testes determinísticos.
 
-use rgb95_core::color::{ColorOrder, Rgb};
+use rgb_ctrldeck_core::color::{ColorOrder, Rgb};
 
 pub const WLED_UDP_PORT: u16 = 21324;
 pub const DDP_PORT: u16 = 4048;

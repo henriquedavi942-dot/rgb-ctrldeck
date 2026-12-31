@@ -1904,32 +1904,32 @@ dependencies = [
 ]
 
 [[package]]
-name = "rgb95-cli"
-version = "1.2.0"
+name = "rgb-ctrldeck-cli"
+version = "1.2.1"
 dependencies = [
- "rgb95-core",
- "rgb95-devices",
+ "rgb-ctrldeck-core",
+ "rgb-ctrldeck-devices",
  "serde_json",
 ]
 
 [[package]]
-name = "rgb95-core"
-version = "1.2.0"
+name = "rgb-ctrldeck-core"
+version = "1.2.1"
 dependencies = [
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "rgb95-devices"
-version = "1.2.0"
+name = "rgb-ctrldeck-devices"
+version = "1.2.1"
 dependencies = [
  "ab_glyph",
  "hidapi",
  "image",
  "jpeg-encoder",
- "rgb95-core",
- "rgb95-sensors",
+ "rgb-ctrldeck-core",
+ "rgb-ctrldeck-sensors",
  "serde",
  "serde_json",
  "serialport",
@@ -1937,42 +1937,42 @@ dependencies = [
 ]
 
 [[package]]
-name = "rgb95-engine"
-version = "1.2.0"
+name = "rgb-ctrldeck-engine"
+version = "1.2.1"
 dependencies = [
  "image",
- "rgb95-core",
- "rgb95-devices",
- "rgb95-import",
- "rgb95-sensors",
+ "rgb-ctrldeck-core",
+ "rgb-ctrldeck-devices",
+ "rgb-ctrldeck-import",
+ "rgb-ctrldeck-sensors",
  "serde_json",
  "windows 0.58.0",
 ]
 
 [[package]]
-name = "rgb95-import"
-version = "1.2.0"
+name = "rgb-ctrldeck-import"
+version = "1.2.1"
 dependencies = [
- "rgb95-core",
+ "rgb-ctrldeck-core",
  "serde",
  "serde_json",
  "windows 0.58.0",
 ]
 
 [[package]]
-name = "rgb95-ram-helper"
-version = "1.2.0"
+name = "rgb-ctrldeck-ram-helper"
+version = "1.2.1"
 dependencies = [
- "rgb95-core",
- "rgb95-devices",
+ "rgb-ctrldeck-core",
+ "rgb-ctrldeck-devices",
  "serde",
  "serde_json",
  "windows 0.58.0",
 ]
 
 [[package]]
-name = "rgb95-sensor-helper"
-version = "1.2.0"
+name = "rgb-ctrldeck-sensor-helper"
+version = "1.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1980,11 +1980,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "rgb95-sensors"
-version = "1.2.0"
+name = "rgb-ctrldeck-sensors"
+version = "1.2.1"
 dependencies = [
  "nvml-wrapper",
- "rgb95-core",
+ "rgb-ctrldeck-core",
  "rustfft",
  "serde",
  "serde_json",
@@ -1993,12 +1993,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "rgb95-ui"
-version = "1.2.0"
+name = "rgb-ctrldeck-ui"
+version = "1.2.1"
 dependencies = [
  "eframe",
  "image",
- "rgb95-core",
+ "rgb-ctrldeck-core",
  "serde_json",
  "windows 0.58.0",
 ]

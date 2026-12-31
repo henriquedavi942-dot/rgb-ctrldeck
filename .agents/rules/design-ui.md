@@ -1,4 +1,4 @@
-# Design e Usabilidade — RGB95
+# Design e Usabilidade — RGB CtrlDeck
 
 Referências: Nielsen Norman Group (neobrutalism), 10 heurísticas de Nielsen, *The Windows Interface Guidelines for Software Design* (Microsoft, 1995) e WCAG 2.2 AA.
 

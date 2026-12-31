@@ -1,14 +1,14 @@
 //! Abas **Layout 2D** e **Perfis & Sistema**.
 
 use eframe::egui;
-use rgb95_core::{ColorMode, ColorfulSyncMode, IpcRequest, LayoutComponent};
+use rgb_ctrldeck_core::{ColorMode, ColorfulSyncMode, IpcRequest, LayoutComponent};
 
-use crate::Rgb95App;
+use crate::RgbCtrlDeckApp;
 use crate::theme::{
     ButtonStyle, brutal_panel, centered_content, current_palette, title_text, win95_button,
 };
 
-pub fn draw_layout_tab(app: &mut Rgb95App, ctx: &egui::Context) {
+pub fn draw_layout_tab(app: &mut RgbCtrlDeckApp, ctx: &egui::Context) {
     let pal = current_palette(ctx);
 
     egui::SidePanel::right("layout_inspector")
@@ -166,7 +166,7 @@ pub fn draw_layout_tab(app: &mut Rgb95App, ctx: &egui::Context) {
         });
 }
 
-pub fn draw_system_tab(app: &mut Rgb95App, ctx: &egui::Context) {
+pub fn draw_system_tab(app: &mut RgbCtrlDeckApp, ctx: &egui::Context) {
     let pal = current_palette(ctx);
 
     egui::CentralPanel::default()
@@ -353,7 +353,7 @@ pub fn draw_system_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                     ];
                                     if ui.color_edit_button_srgb(&mut arr).changed() {
                                         app.colorful_solid_color =
-                                            rgb95_core::Rgb::new(arr[0], arr[1], arr[2]);
+                                            rgb_ctrldeck_core::Rgb::new(arr[0], arr[1], arr[2]);
                                         app.colorful_sync_mode =
                                             ColorfulSyncMode::Solid(app.colorful_solid_color);
                                     }
@@ -411,7 +411,7 @@ pub fn draw_system_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                     let mut arr = [c.r, c.g, c.b];
                                     if ui.color_edit_button_srgb(&mut arr).changed() {
                                         app.ram_sync_mode = ColorfulSyncMode::Solid(
-                                            rgb95_core::Rgb::new(arr[0], arr[1], arr[2]),
+                                            rgb_ctrldeck_core::Rgb::new(arr[0], arr[1], arr[2]),
                                         );
                                     }
                                 }
@@ -528,7 +528,7 @@ pub fn draw_system_tab(app: &mut Rgb95App, ctx: &egui::Context) {
                                             .map(std::path::PathBuf::from)
                                             .unwrap_or_else(|| std::path::PathBuf::from("."));
                                         let path = base
-                                            .join("RGB95")
+                                            .join("RGBCtrlDeck")
                                             .join("config.backup.json")
                                             .to_string_lossy()
                                             .to_string();
@@ -638,7 +638,7 @@ fn launch_sensor_helper_elevated() {
     let Some(dir) = exe_dir else {
         return;
     };
-    let helper = dir.join("rgb95-sensor-helper.exe");
+    let helper = dir.join("rgb-ctrldeck-sensor-helper.exe");
     if !helper.is_file() {
         return;
     }

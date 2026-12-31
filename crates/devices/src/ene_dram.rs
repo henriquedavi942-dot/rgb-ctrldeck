@@ -10,7 +10,7 @@
 //! - Rejeita módulos cuja identificação em `0x1030..0x1035` contenha `"Micron"`.
 //! - **Somente escrita volátil** (`0x80A0 = 0x01`); nunca grava `0xAA` (flash/EEPROM).
 
-use rgb95_core::Rgb;
+use rgb_ctrldeck_core::Rgb;
 use serde::{Deserialize, Serialize};
 
 pub const ENE_REG_DEVICE_NAME: u16 = 0x1000;

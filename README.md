@@ -20,7 +20,7 @@ Softwares RGB/LCD tradicionais somam facilmente ~1 GB de RAM e 6–7% de CPU em 
 |---|---:|---:|---:|---:|
 | SignalRGB (v2.5.86) + Jungle Leopard Display | 9 | **6,69%** | **942,1 MB** | > 500 MB |
 | **RGB CtrlDeck v1.0.0** *(UI fechada, 4 subsistemas)* | 1 (+2 helpers ~6,4 MB) | **3,24%** *(LCD 13 Hz contínuo; ~0,55% em 2–3 Hz)* | **60,62 MB** *(67,02 MB c/ helpers)* | **10,11 MB** |
-| **RGB CtrlDeck v1.0.0** *(UI aberta em `egui`/`glow`)* | +1 (`rgb95-ui.exe`) | **0,00%** *(parada)* | **+98,47 MB** | *(incluído acima)* |
+| **RGB CtrlDeck v1.0.0** *(UI aberta em `egui`/`glow`)* | +1 (`rgb-ctrldeck-ui.exe`) | **0,00%** *(parada)* | **+98,47 MB** | *(incluído acima)* |
 
 Consulte o histórico completo e metodologia em [`docs/PERF.md`](docs/PERF.md).
 
@@ -53,7 +53,7 @@ Todos os drivers possuem modo simulado (`--mock`) para testes sem hardware físi
   - Construída em `egui` / `glow` (sem WebView), sidebar retrátil, instância única com foco automático, ícones vetoriais e 3 temas (**Retro Bege** padrão, **Escuro Padrão** e **OLED Puro**).
   - Perfis com troca automática por executável em foco (`auto_exe`), modo noturno, desligar ao bloquear/suspender, atalhos globais (`Ctrl+Alt+L`/`N`) e inicialização opt-in com o Windows.
 - **API Local & Painel Mobile**: HTTP estritamente em `127.0.0.1` com token Bearer obrigatório, endpoint `POST /gsi` para jogos e painel web mobile inline em `GET /` (zero CDN).
-- **CLI Completa (`rgb95-cli`)**: `status`, `color`, `channel`, `effect`, `brightness`, `fps`, `on`, `off`, `lcd-test`, `lcd-dashboard`, `lcd-rotate`, `lcd-gif`, `lcd-mjpeg`, `lcd-image`, `lcd-brightness`, `import-signalrgb`, `scan-devices`, `bench-jpeg`, `shutdown`.
+- **CLI Completa (`rgb-ctrldeck-cli`)**: `status`, `color`, `channel`, `effect`, `brightness`, `fps`, `on`, `off`, `lcd-test`, `lcd-dashboard`, `lcd-rotate`, `lcd-gif`, `lcd-mjpeg`, `lcd-image`, `lcd-brightness`, `import-signalrgb`, `scan-devices`, `bench-jpeg`, `shutdown`.
 
 ---
 
@@ -61,15 +61,15 @@ Todos os drivers possuem modo simulado (`--mock`) para testes sem hardware físi
 
 9 crates isoladas, sem runtime assíncrono pesado:
 
-- `rgb95-core` — cor, efeitos, layout 2D, cenas LCD, config e protocolo IPC.
-- `rgb95-devices` — drivers HID/Serial/SMBus, compositor LCD (`tiny-skia` + `ab_glyph`) e scanner.
-- `rgb95-sensors` — GPU (NVML), sistema (`sysinfo`), áudio (WASAPI + `rustfft`), ambiente (GDI), clima (WinHTTP) e mídia (GSMTC).
-- `rgb95-sensor-helper` — ajudante mínimo elevado **somente leitura** para temperatura da CPU AMD Zen via PawnIO (opcional, sem .NET).
-- `rgb95-ram-helper` — ajudante mínimo isolado para escrita volátil ENE DDR5 via PawnIO (opcional, sem janela de console).
-- `rgb95-import` — importador somente leitura do SignalRGB.
-- `rgb95-engine` — processo leve em segundo plano com ícone na bandeja, servidor named pipe restrito ao usuário atual, API local e threads dedicadas (RGB, RAM, LCD, watchers).
-- `rgb95-ui` — executável `egui`/`glow` separado que encerra ao fechar.
-- `rgb95-cli` — cliente de linha de comando.
+- `rgb-ctrldeck-core` — cor, efeitos, layout 2D, cenas LCD, config e protocolo IPC.
+- `rgb-ctrldeck-devices` — drivers HID/Serial/SMBus, compositor LCD (`tiny-skia` + `ab_glyph`) e scanner.
+- `rgb-ctrldeck-sensors` — GPU (NVML), sistema (`sysinfo`), áudio (WASAPI + `rustfft`), ambiente (GDI), clima (WinHTTP) e mídia (GSMTC).
+- `rgb-ctrldeck-sensor-helper` — ajudante mínimo elevado **somente leitura** para temperatura da CPU AMD Zen via PawnIO (opcional, sem .NET).
+- `rgb-ctrldeck-ram-helper` — ajudante mínimo isolado para escrita volátil ENE DDR5 via PawnIO (opcional, sem janela de console).
+- `rgb-ctrldeck-import` — importador somente leitura do SignalRGB.
+- `rgb-ctrldeck-engine` — processo leve em segundo plano com ícone na bandeja, servidor named pipe restrito ao usuário atual, API local e threads dedicadas (RGB, RAM, LCD, watchers).
+- `rgb-ctrldeck-ui` — executável `egui`/`glow` separado que encerra ao fechar.
+- `rgb-ctrldeck-cli` — cliente de linha de comando.
 
 ---
 
@@ -98,17 +98,17 @@ Extraia o arquivo `RGB-CtrlDeck-v1.0.0-win64.zip` e execute:
 ```
 O script instala em `%LOCALAPPDATA%\RGB CtrlDeck\` e cria atalhos no Menu Iniciar (use `-AutoStart` apenas se desejar iniciar automaticamente com o Windows). Para remover:
 ```powershell
-.\uninstall.ps1              # preserva suas configurações em %LOCALAPPDATA%\RGB95
+.\uninstall.ps1              # preserva suas configurações em %LOCALAPPDATA%\RGB CtrlDeck
 .\uninstall.ps1 -PurgeConfig # remove também as configurações
 ```
 
 ### Uso rápido via CLI
 ```powershell
-.\rgb95-cli.exe status
-.\rgb95-cli.exe effect rainbow 50
-.\rgb95-cli.exe brightness 80
-.\rgb95-cli.exe lcd-dashboard
-.\rgb95-cli.exe scan-devices
+.\rgb-ctrldeck-cli.exe status
+.\rgb-ctrldeck-cli.exe effect rainbow 50
+.\rgb-ctrldeck-cli.exe brightness 80
+.\rgb-ctrldeck-cli.exe lcd-dashboard
+.\rgb-ctrldeck-cli.exe scan-devices
 ```
 
 > **PawnIO (opcional):** temperatura da CPU e RGB da RAM DDR5 usam o driver assinado [PawnIO](https://pawnio.eu/). Alguns anti-cheats bloqueiam drivers de acesso a sensores — o restante do app funciona normalmente sem ele.

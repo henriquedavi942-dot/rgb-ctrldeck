@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use rgb95_core::{
+use rgb_ctrldeck_core::{
     CanvasLayout, ChannelConfig, FiveRowsStrimerParams, LayoutComponent, Rgb, RowSubEffect,
 };
 use serde::Deserialize;

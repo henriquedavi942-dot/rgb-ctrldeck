@@ -15,4 +15,4 @@
 - **Faixa SPD `0x50..=0x57`:** bloqueada explicitamente em `ene_dram.rs` (nunca acessada).
 - **Somente escrita volátil:** `0x8020 = 0x01` (Direct Mode) e `0x80A0 = 0x01` (Apply). Escrita de flash `0x80A0 = 0xAA` é **bloqueada em código**.
 - **Ordem de bytes:** `{ R, B, G }` por LED, registro de 16 bits enviado big-endian via `WORD_DATA(0x00, reg.swap_bytes())` + `BYTE_DATA(0x01, val)`.
-- **Isolamento:** `rgb95-sensor-helper.exe` continua 100% somente leitura; escritas voláteis ficam isoladas em `rgb95-ram-helper.exe` (`\\.\pipe\rgb95-ram`, `D:P`, `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS`, limite 2 KB).
+- **Isolamento:** `rgb-ctrldeck-sensor-helper.exe` continua 100% somente leitura; escritas voláteis ficam isoladas em `rgb-ctrldeck-ram-helper.exe` (`\\.\pipe\rgb-ctrldeck-ram`, `D:P`, `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS`, limite 2 KB).

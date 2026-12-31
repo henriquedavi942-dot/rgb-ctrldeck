@@ -1,7 +1,7 @@
 //! Codec puro do protocolo de rede OpenRGB SDK (porta 6742, cabeçalho `ORGB` little-endian).
 //! Nenhum socket real é aberto: apenas buffers em memória, para uso em modo simulado.
 
-use rgb95_core::color::Rgb;
+use rgb_ctrldeck_core::color::Rgb;
 
 /// Porta TCP padrão do OpenRGB SDK.
 pub const OPENRGB_DEFAULT_PORT: u16 = 6742;

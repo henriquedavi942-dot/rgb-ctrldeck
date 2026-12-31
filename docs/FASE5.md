@@ -3,7 +3,7 @@
 **Data:** 2026-12-29
 **Status:** Concluída no código — placa-mãe Colorful `2F4C:1000` implementada e aguardando confirmação visual do usuário; demais dispositivos justificados com segurança (sem escrita especulativa).
 
-## 1. Varredura Somente Leitura (`rgb95-cli scan-devices`)
+## 1. Varredura Somente Leitura (`rgb-ctrldeck-cli scan-devices`)
 Interface real confirmada na máquina sem enviar nenhum pacote durante a varredura:
 
 | Dispositivo | VID:PID | Interface / Usage Page | Status na Fase 5 |

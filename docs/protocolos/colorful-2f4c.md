@@ -1,7 +1,7 @@
 # Protocolo — Placa-mãe Colorful ARGB (`2F4C:1000` / `2F4C:1018`)
 
 > **Status:** Referência clean-room baseada em projeto aberto (GPL-2.0): [czw63/colorful-2f4c-openrgb](https://github.com/czw63/colorful-2f4c-openrgb). Nenhum código proprietário foi copiado.
-> **Validação física nesta máquina (`2F4C:1000`):** pendente confirmação visual do usuário e conferência de `interface_number`/`usage_page` via `rgb95-cli scan-devices`.
+> **Validação física nesta máquina (`2F4C:1000`):** pendente confirmação visual do usuário e conferência de `interface_number`/`usage_page` via `rgb-ctrldeck-cli scan-devices`.
 
 ## 1. Identificação do Dispositivo
 - **VID:** `0x2F4C` (Colorful Technology)

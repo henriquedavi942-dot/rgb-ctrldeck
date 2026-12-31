@@ -1,11 +1,11 @@
-; Inno Setup Script para RGB CtrlDeck v1.2.0
+; Inno Setup Script para RGB CtrlDeck v1.2.1
 ; Uso: iscc packaging\rgb-ctrldeck.iss
 
 #define MyAppName "RGB CtrlDeck"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "RGB CtrlDeck"
-#define MyAppExeName "rgb95-engine.exe"
-#define MyAppUiExeName "rgb95-ui.exe"
+#define MyAppExeName "rgb-ctrldeck-engine.exe"
+#define MyAppUiExeName "rgb-ctrldeck-ui.exe"
 
 [Setup]
 AppId={{8D6E4E1F-7B3A-4C5E-9A12-1B2C3D4E5F60}
@@ -31,11 +31,11 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Files]
-Source: "..\target\release\rgb95-engine.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "..\target\release\rgb95-ui.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "..\target\release\rgb95-cli.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "..\target\release\rgb95-sensor-helper.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "..\target\release\rgb95-ram-helper.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\target\release\rgb-ctrldeck-engine.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\target\release\rgb-ctrldeck-ui.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\target\release\rgb-ctrldeck-cli.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\target\release\rgb-ctrldeck-sensor-helper.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "..\target\release\rgb-ctrldeck-ram-helper.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion

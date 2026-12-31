@@ -1,6 +1,6 @@
 # Medições e Metas de Desempenho (`docs/PERF.md`)
 
-> Todas as medições são feitas com o **Basalt descarregado** (`http://127.0.0.1:8080` offline), em build `release` (quando aplicável ao RGB95).
+> Todas as medições são feitas com o **Basalt descarregado** (`http://127.0.0.1:8080` offline), em build `release` (quando aplicável ao RGB CtrlDeck).
 
 ## 1. Ambiente de Medição (Régua da Fase 0)
 - **Data:** 2026-12-29
@@ -27,9 +27,9 @@
 | `SignalRgbLauncher` | 0,00% | 25,1 MB | 58,5 MB | 0,00% | 0,0 MB |
 | `SignalRgbService` | 0,00% | 21,0 MB | 10,8 MB | 0,00% | 0,0 MB |
 
-> **Nota sobre DRGBmod:** não estava aberto durante a medição e **não** foi iniciado propositalmente para respeitar a regra de segurança (um programa por aparelho — SignalRGB estava ativo controlando `2023:1408`). Poderá ser medido isoladamente na Fase 1, antes de iniciar o teste físico do RGB95.
+> **Nota sobre DRGBmod:** não estava aberto durante a medição e **não** foi iniciado propositalmente para respeitar a regra de segurança (um programa por aparelho — SignalRGB estava ativo controlando `2023:1408`). Poderá ser medido isoladamente na Fase 1, antes de iniciar o teste físico do RGB CtrlDeck.
 
-## 3. Metas do RGB95 vs. Régua Atual
+## 3. Metas do RGB CtrlDeck vs. Régua Atual
 
 | Cenário (UI fechada) | Meta RAM | Meta CPU total | Meta GPU | Economia de RAM vs. atual | Economia de CPU vs. atual |
 |---|---:|---:|---:|---:|---:|
@@ -41,13 +41,13 @@
 - **Binários somados (`release`):** até **20 MB**.
 - **Regra de eficiência:** só redesenhar e reenviar para o hardware o que realmente mudou (`dirty-only`).
 
-## 4. Histórico de Medições do RGB95
+## 4. Histórico de Medições do RGB CtrlDeck
 | Data | Fase | Binários somados (release) | `bench-jpeg` (960×480) | Cenário medido | CPU (%) | Working Set (MB) | Privada (MB) | Observação |
 |---|---|---:|---|---|---:|---:|---:|---|
 | 2026-12-29 | Fase 1 | **1,54 MB** (`engine` 1,23 MB + `cli` 0,31 MB) | **5,10 ms/frame**, 14,0 KB, Q=92 (`jpeg-encoder`) | **Hardware real**, cor fixa + tela estática *(preliminar)* | **0,000%** | **14,75 MB** | **4,39 MB** | Basalt ainda **LIGADO** — medição oficial sem Basalt pendente |
 | 2026-12-29 | Fase 1 | **1,54 MB** | — | **Hardware real**, `Rainbow` 30 fps (172 LEDs) + tela estática *(preliminar)* | **0,104%** | **14,76 MB** | **4,39 MB** | Basalt ainda **LIGADO** — **64× menos RAM** e **64× menos CPU** que SignalRGB + JL |
 | 2026-12-29 | Fase 2 | **1,68 MB** (`engine` 1,36 MB + `cli` 0,31 MB) | — | **Hardware real**, `5-FILEIRAS-STRIMER` 30 fps (172 LEDs, layout `lk`) + tela estática | **0,000%** | **16,96 MB** | **4,66 MB** | Basalt ainda **LIGADO** — **55× menos RAM** que SignalRGB + JL |
-| 2026-12-29 | Fase 3 | **5,37 MB** (`engine` 1,51 MB + `ui` 3,50 MB + `cli` 0,36 MB) | — | **Hardware real**, `rgb95-engine` + **`rgb95-ui.exe` aberta** (`eframe`/`glow`) | — | **187,14 MB** (`engine` 17,13 + `ui` **170,01**) | **240,07 MB** (`engine` 4,70 + `ui` 235,38) | **UI aberta acima da meta (+100 MB)** devido ao driver OpenGL (`nvoglv64.dll` RTX 5070). Ao fechar/minimizar, UI encerra e libera 100%, mantendo motor em 17 MB. |
+| 2026-12-29 | Fase 3 | **5,37 MB** (`engine` 1,51 MB + `ui` 3,50 MB + `cli` 0,36 MB) | — | **Hardware real**, `rgb-ctrldeck-engine` + **`rgb-ctrldeck-ui.exe` aberta** (`eframe`/`glow`) | — | **187,14 MB** (`engine` 17,13 + `ui` **170,01**) | **240,07 MB** (`engine` 4,70 + `ui` 235,38) | **UI aberta acima da meta (+100 MB)** devido ao driver OpenGL (`nvoglv64.dll` RTX 5070). Ao fechar/minimizar, UI encerra e libera 100%, mantendo motor em 17 MB. |
 | 2026-12-29 | Fase 4 | **7,11 MB** (`engine` 3,01 MB + `ui` 3,61 MB + `cli` 0,49 MB) | — | **Hardware real**, **UI fechada**, `Painel ao Vivo` LCD 1 Hz (sysinfo + NVML + WinHTTP Open-Meteo + GSMTC) + `5-FILEIRAS-STRIMER` 30 Hz | **0,104%** | **61,93 MB** | **34,44 MB** | Basalt **LIGADO** — bem abaixo da meta (`< 80 MB`, `< 2%` CPU); **15× menos RAM** e **64× menos CPU** que SignalRGB + JL. |
 | 2026-12-29 | Fase 4.1 | **7,32 MB** (`engine` 3,06 MB + `ui` 3,72 MB + `cli` 0,53 MB) | — | **Hardware real**, **UI fechada**, LCD redesenhado **2 Hz** (YUV 4:2:0) + `5-FILEIRAS-STRIMER` **60 Hz** | **0,208%** | **62,09 MB** | **34,81 MB** | Basalt **LIGADO** — **9,6× abaixo da meta de CPU** e **18 MB de folga de RAM**. |
 | 2026-12-29 | Fase 5 | **7,32 MB** | — | **Hardware real**, **UI fechada**, **3 aparelhos ativos** (E8 F 60 Hz + Colorful 2F4C 60 Hz + LCD 2 Hz) | **0,182%** | **64,25 MB** | **34,89 MB** | Basalt **LIGADO** — **11× abaixo da meta de CPU** e **15,7 MB de folga de RAM**. |

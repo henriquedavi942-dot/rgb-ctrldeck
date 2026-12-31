@@ -1,4 +1,4 @@
-//! Drivers de hardware do RGB95 (todos com modo simulado obrigatório).
+//! Drivers de hardware do RGB CtrlDeck (todos com modo simulado obrigatório).
 //!
 //! Referências de protocolo documentadas em `docs/protocolos/`.
 //! Nenhum código proprietário foi copiado.

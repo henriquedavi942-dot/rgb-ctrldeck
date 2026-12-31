@@ -290,7 +290,7 @@ pub fn default_modules_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    base.join("RGB95").join("pawnio")
+    base.join("RGBCtrlDeck").join("pawnio")
 }
 
 /// Lê e valida um módulo PawnIO `.bin` contra o SHA-256 oficial fixado em compilação.

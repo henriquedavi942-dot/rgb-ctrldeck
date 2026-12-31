@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Ajudante isolado mínimo `rgb95-ram-helper` para controle **somente volátil** de RAM RGB
+//! Ajudante isolado mínimo `rgb-ctrldeck-ram-helper` para controle **somente volátil** de RAM RGB
 //! ENE SMBus (`0x70..=0x77`, ex.: Asgard Valkyrie DDR5 em `0x71`/`0x73`) via PawnIO `SmbusPIIX4.bin`.
 //!
 //! Segurança inviolável:
@@ -8,7 +8,7 @@
 //!   `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32` e `Drop -> FreeLibrary`.
 //! - Verifica SHA-256 oficial de `SmbusPIIX4.bin` (CNG `BCryptHash`) antes de `pawnio_load`.
 //! - Bloqueia explicitamente `0x50..=0x57` (SPD) e nunca grava `0xAA` (flash/EEPROM).
-//! - Pipe endurecido `\\.\pipe\rgb95-ram` (`D:P`, `FILE_FLAG_FIRST_PIPE_INSTANCE`,
+//! - Pipe endurecido `\\.\pipe\rgb-ctrldeck-ram` (`D:P`, `FILE_FLAG_FIRST_PIPE_INSTANCE`,
 //!   `PIPE_REJECT_REMOTE_CLIENTS`), aceitando exclusivamente cores RGB (limite 2 KB).
 
 use std::ffi::{CStr, c_void};
@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use rgb95_core::Rgb;
-use rgb95_devices::ene_dram::{
+use rgb_ctrldeck_core::Rgb;
+use rgb_ctrldeck_devices::ene_dram::{
     EneDramController, EneSmbusTransport, EneStickInfo, probe_ene_stick, validate_ene_dram_addr,
 };
 use serde::{Deserialize, Serialize};
@@ -53,7 +53,7 @@ use windows::core::{HRESULT, HSTRING, PCSTR, PCWSTR, PWSTR};
 
 const PAWNIO_DLL_PATH: &str = r"C:\Program Files\PawnIO\PawnIOLib.dll";
 const SMBUSPIIX4_SHA256: &str = "91F9B4B1C39E3D399CE48477A89D8F6BD3E58A2241064A4DAEC3A1513DFF56E5";
-const RAM_PIPE_NAME: &str = r"\\.\pipe\rgb95-ram";
+const RAM_PIPE_NAME: &str = r"\\.\pipe\rgb-ctrldeck-ram";
 const MAX_CMD_BYTES: usize = 2048;
 
 const I2C_SMBUS_READ: u64 = 1;
@@ -297,7 +297,10 @@ fn load_verified_piix4() -> Result<Vec<u8>, String> {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    let path = base.join("RGB95").join("pawnio").join("SmbusPIIX4.bin");
+    let path = base
+        .join("RGBCtrlDeck")
+        .join("pawnio")
+        .join("SmbusPIIX4.bin");
     let bytes =
         std::fs::read(&path).map_err(|e| format!("Falha ao ler {}: {e}", path.display()))?;
     if bytes.len() > 256 * 1024 {
@@ -387,7 +390,7 @@ fn create_ram_pipe() -> Result<HANDLE, String> {
         let _ = LocalFree(HLOCAL(sd.0));
     }
     if handle.is_invalid() {
-        return Err("CreateNamedPipeW falhou para rgb95-ram".to_string());
+        return Err("CreateNamedPipeW falhou para rgb-ctrldeck-ram".to_string());
     }
     Ok(handle)
 }

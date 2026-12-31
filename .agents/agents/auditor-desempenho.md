@@ -9,7 +9,7 @@ tools:
   - run_command
 ---
 
-# Auditor de Desempenho — RGB95
+# Auditor de Desempenho — RGB CtrlDeck
 
 Responda sempre em **pt-BR**.
 

@@ -1,4 +1,4 @@
-//! Bridge IPC assíncrono em thread de fundo para `\\.\pipe\rgb95-ipc`.
+//! Bridge IPC assíncrono em thread de fundo para `\\.\pipe\rgb-ctrldeck-ipc`.
 //! Garante que `eframe::App::update()` **nunca** bloqueie a thread Win32 da janela ao mover/arrastar,
 //! mesmo durante reconexões, comandos de slider ou decodificação de preview JPEG do LCD.
 
@@ -12,7 +12,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use rgb95_core::{IpcRequest, IpcResponse, LcdSceneConfig, PIPE_NAME, PreviewSnapshot, Profile};
+use rgb_ctrldeck_core::{
+    IpcRequest, IpcResponse, LcdSceneConfig, PIPE_NAME, PreviewSnapshot, Profile,
+};
 
 const MAX_OPEN_RETRIES: usize = 6;
 const RETRY_DELAY_MS: u64 = 12;

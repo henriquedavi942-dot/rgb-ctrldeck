@@ -79,7 +79,7 @@ impl WeatherCache {
             let cached = Arc::clone(&self.cached);
             let in_flight = Arc::clone(&self.in_flight);
             let _ = std::thread::Builder::new()
-                .name("rgb95-weather".to_string())
+                .name("rgb-ctrldeck-weather".to_string())
                 .spawn(move || {
                     if let Ok(snap) = fetch_open_meteo(lat, lon)
                         && let Ok(mut g) = cached.lock()

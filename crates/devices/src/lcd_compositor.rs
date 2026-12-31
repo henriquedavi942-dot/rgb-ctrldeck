@@ -1,5 +1,5 @@
 //! Compositor gráfico do LCD Jungle Leopard (960×480) usando `tiny-skia` e `ab_glyph`.
-//! Design **Neo-Brutalismo Windows 95** espelhando 1:1 as paletas de `rgb95-ui`
+//! Design **Neo-Brutalismo Windows 95** espelhando 1:1 as paletas de `rgb-ctrldeck-ui`
 //! (`SoftDark` à noite / `Classic95` de dia), com janelas grossas, sombra sólida de 5 px,
 //! barras segmentadas Win95 e tipografia gigante legível de longe (1,5–2 m).
 
@@ -12,11 +12,11 @@ use std::time::Duration;
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use image::codecs::gif::GifDecoder;
 use image::{AnimationDecoder, GenericImageView, ImageDecoder};
-use rgb95_core::{
+use rgb_ctrldeck_core::{
     LcdColorCalibration, LcdLayerKind, LcdMetric, LcdRotation, LcdSceneConfig, LcdStyle,
     compute_adaptive_rects,
 };
-use rgb95_sensors::{MediaSnapshot, TelemetrySnapshot, WeatherSnapshot};
+use rgb_ctrldeck_sensors::{MediaSnapshot, TelemetrySnapshot, WeatherSnapshot};
 use tiny_skia::{Color, FillRule, LineCap, Paint, PathBuilder, Pixmap, Rect, Stroke, Transform};
 
 const PIXELIFY_TTF: &[u8] = include_bytes!("../../ui/assets/fonts/PixelifySans-Variable.ttf");
@@ -2354,7 +2354,7 @@ fn draw_procedural_retro_gif(
         fill_rect(pix, x + 2.0, gy, w - 4.0, 1.5, pal.cyan);
         gy += 14.0;
     }
-    // Cubo RGB95 flutuante com sombra dura
+    // Cubo RGB CtrlDeck flutuante com sombra dura
     let sq = w.min(h).mul_add(0.30, 0.0).clamp(28.0, 62.0);
     let phase = (tick as f32) * 0.35;
     let oy = phase.sin() * (h * 0.08);
@@ -2467,7 +2467,7 @@ pub fn load_mjpeg_frames(path: &Path) -> Result<Vec<Vec<u8>>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rgb95_core::LcdLayoutPreset;
+    use rgb_ctrldeck_core::LcdLayoutPreset;
 
     fn sample_telemetry() -> TelemetrySnapshot {
         TelemetrySnapshot {
@@ -2502,8 +2502,8 @@ mod tests {
             LcdLayoutPreset::MediaWeather,
         ] {
             for theme in [
-                rgb95_core::LcdThemeMode::Night,
-                rgb95_core::LcdThemeMode::Day,
+                rgb_ctrldeck_core::LcdThemeMode::Night,
+                rgb_ctrldeck_core::LcdThemeMode::Day,
             ] {
                 let layers = preset.build_layers();
                 for l in &layers {
@@ -2547,7 +2547,7 @@ mod tests {
                     "{preset:?} {theme:?}: JPEG excedeu 80 KB ({}, q={q})",
                     jpg.len()
                 );
-                if let Ok(dir) = std::env::var("RGB95_SAVE_PREVIEWS") {
+                if let Ok(dir) = std::env::var("RGB_CTRLDECK_SAVE_PREVIEWS") {
                     let p = std::path::Path::new(&dir)
                         .join(format!("lcd_preview_{preset:?}_{theme:?}.png").to_lowercase());
                     let img = image::RgbImage::from_raw(960, 480, rgb).unwrap();
@@ -2624,7 +2624,7 @@ mod tests {
             )
             .expect("JPEG deve caber em 80 KB");
             assert!(jpg.len() <= crate::jungle_leopard_lcd::DEFAULT_MAX_JPEG_KB * 1024);
-            if let Ok(dir) = std::env::var("RGB95_SAVE_PREVIEWS") {
+            if let Ok(dir) = std::env::var("RGB_CTRLDECK_SAVE_PREVIEWS") {
                 let p = std::path::Path::new(&dir)
                     .join(format!("lcd_style_{style:?}.png").to_lowercase());
                 let img = image::RgbImage::from_raw(960, 480, rgb).unwrap();
@@ -2676,7 +2676,7 @@ mod tests {
 
     #[test]
     fn load_gif_frames_rejects_oversized_file() {
-        let path = std::env::temp_dir().join("rgb95_lcd_gif_oversized_file.gif");
+        let path = std::env::temp_dir().join("rgb_ctrldeck_lcd_gif_oversized_file.gif");
         let file = File::create(&path).expect("cria arquivo temporário");
         file.set_len(MAX_GIF_FILE_BYTES + 1)
             .expect("define tamanho esparso do GIF");
@@ -2693,7 +2693,7 @@ mod tests {
     #[test]
     fn load_gif_frames_rejects_oversized_dimensions() {
         for (w, h) in [(2049u32, 1u32), (1u32, 2049u32)] {
-            let path = std::env::temp_dir().join(format!("rgb95_lcd_gif_dims_{w}x{h}.gif"));
+            let path = std::env::temp_dir().join(format!("rgb_ctrldeck_lcd_gif_dims_{w}x{h}.gif"));
             {
                 let file = File::create(&path).expect("cria arquivo temporário");
                 let mut encoder = image::codecs::gif::GifEncoder::new(file);

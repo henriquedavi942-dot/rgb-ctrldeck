@@ -1,5 +1,5 @@
 [package]
-name = "rgb95-core"
+name = "rgb-ctrldeck-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

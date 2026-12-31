@@ -56,7 +56,7 @@ impl CanvasLayout {
         let base = std::env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));
-        base.join("RGB95").join("layout.json")
+        base.join("RGBCtrlDeck").join("layout.json")
     }
 
     /// Carrega o layout do disco com validação estrutural.
@@ -573,7 +573,7 @@ mod tests {
 
     #[test]
     fn load_or_default_descarta_layout_corrompido_informando_motivo() {
-        let path = std::env::temp_dir().join("rgb95_layout_corrompido_teste.json");
+        let path = std::env::temp_dir().join("rgb_ctrldeck_layout_corrompido_teste.json");
         fs::write(&path, "{\"name\": \"x\"}").expect("escrita de teste falhou");
 
         let loaded = CanvasLayout::load_or_default(&path);
@@ -587,7 +587,7 @@ mod tests {
 
     #[test]
     fn load_validated_rejeita_mapeamento_fora_do_buffer() {
-        let path = std::env::temp_dir().join("rgb95_layout_mapeamento_invalido_teste.json");
+        let path = std::env::temp_dir().join("rgb_ctrldeck_layout_mapeamento_invalido_teste.json");
         let mut layout = layout_with(valid_component());
         layout.components[0].led_mapping[0] = MAX_LEDS_PER_CHANNEL + 1;
         layout.save(&path).expect("salvar layout de teste falhou");
@@ -606,7 +606,7 @@ mod tests {
 
     #[test]
     fn layout_valido_salvo_recarrega_sem_perda() {
-        let path = std::env::temp_dir().join("rgb95_layout_valido_teste.json");
+        let path = std::env::temp_dir().join("rgb_ctrldeck_layout_valido_teste.json");
         let layout = layout_with(valid_component());
         layout.save(&path).expect("salvar layout de teste falhou");
 

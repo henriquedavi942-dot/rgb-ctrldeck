@@ -1,7 +1,7 @@
 //! Prévia ao vivo marcante: blocos grossos neo-brutalistas com cores reais + editor de layout 2D.
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Vec2};
-use rgb95_core::{CANVAS_HEIGHT, CANVAS_WIDTH, CanvasLayout, Rgb};
+use rgb_ctrldeck_core::{CANVAS_HEIGHT, CANVAS_WIDTH, CanvasLayout, Rgb};
 
 use crate::theme::{INK, NAVY, SURFACE};
 

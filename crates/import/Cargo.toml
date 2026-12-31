@@ -1,11 +1,11 @@
 [package]
-name = "rgb95-import"
+name = "rgb-ctrldeck-import"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rgb95-core = { path = "../core" }
+rgb-ctrldeck-core = { path = "../core" }
 serde.workspace = true
 serde_json.workspace = true
 windows.workspace = true

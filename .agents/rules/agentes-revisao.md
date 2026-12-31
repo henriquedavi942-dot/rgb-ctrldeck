@@ -1,4 +1,4 @@
-# Agentes e Loop de Revisão — RGB95
+# Agentes e Loop de Revisão — RGB CtrlDeck
 
 Subagentes do Antigravity usam modelos em nuvem (`inherit`, `flash`, `pro`), **não** o Basalt diretamente. Por isso cada revisor deve delegar a primeira passada ao Basalt (`basalt_delegate.py`) e abrir na nuvem apenas os trechos apontados (`arquivo:linha`), exceto em código crítico (arquitetura, protocolos, `unsafe`/FFI, escrita em hardware, veto do Guardião e revisão final), onde o revisor lê o diff inteiro.
 

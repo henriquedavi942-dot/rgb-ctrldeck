@@ -6,7 +6,7 @@ pub mod api;
 pub mod qvariant;
 pub mod registry;
 
-use rgb95_core::{CanvasLayout, ChannelConfig, FiveRowsStrimerParams};
+use rgb_ctrldeck_core::{CanvasLayout, ChannelConfig, FiveRowsStrimerParams};
 
 pub use api::{ApiProbeResult, probe_lighting_api};
 

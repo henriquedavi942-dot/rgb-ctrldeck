@@ -9,13 +9,13 @@
 
 | Crate | Papel | Dependências principais |
 |---|---|---|
-| `rgb95-core` | Lógica pura: cor (`Rgb`), config (`EngineConfig`), efeitos (`EffectKind`), layout 2D (`CanvasLayout` `320×200`), cenas LCD (`LcdSceneConfig`), Strimer, IPC. | `serde`, `serde_json` |
-| `rgb95-devices` | Drivers de hardware e protocolos (todos com modo simulado obrigatório). | `rgb95-core`, `rgb95-sensors`, `hidapi`, `serialport`, `jpeg-encoder`, `image`, `tiny-skia`, `ab_glyph`, `serde`, `serde_json` |
-| `rgb95-sensors` | Telemetria CPU/GPU/RAM/rede, mídia Windows, clima, áudio FFT, ambiente de tela. | `sysinfo`, `nvml-wrapper`, `rustfft`, `windows` |
-| `rgb95-import` | Importação somente leitura do SignalRGB (registro/arquivos/API local opcional). | `serde`, `serde_json` |
-| `rgb95-engine` | Daemon sem janela com bandeja, loop de render, named pipe IPC e API local opcional. | `rgb95-core`, `rgb95-devices`, `rgb95-sensors` |
-| `rgb95-ui` | Interface nativa `egui` separada (fecha sem encerrar o motor). | `rgb95-core`, `egui` |
-| `rgb95-cli` | Utilitário de linha de comando para controle rápido e automações. | `rgb95-core` |
+| `rgb-ctrldeck-core` | Lógica pura: cor (`Rgb`), config (`EngineConfig`), efeitos (`EffectKind`), layout 2D (`CanvasLayout` `320×200`), cenas LCD (`LcdSceneConfig`), Strimer, IPC. | `serde`, `serde_json` |
+| `rgb-ctrldeck-devices` | Drivers de hardware e protocolos (todos com modo simulado obrigatório). | `rgb-ctrldeck-core`, `rgb-ctrldeck-sensors`, `hidapi`, `serialport`, `jpeg-encoder`, `image`, `tiny-skia`, `ab_glyph`, `serde`, `serde_json` |
+| `rgb-ctrldeck-sensors` | Telemetria CPU/GPU/RAM/rede, mídia Windows, clima, áudio FFT, ambiente de tela. | `sysinfo`, `nvml-wrapper`, `rustfft`, `windows` |
+| `rgb-ctrldeck-import` | Importação somente leitura do SignalRGB (registro/arquivos/API local opcional). | `serde`, `serde_json` |
+| `rgb-ctrldeck-engine` | Daemon sem janela com bandeja, loop de render, named pipe IPC e API local opcional. | `rgb-ctrldeck-core`, `rgb-ctrldeck-devices`, `rgb-ctrldeck-sensors` |
+| `rgb-ctrldeck-ui` | Interface nativa `egui` separada (fecha sem encerrar o motor). | `rgb-ctrldeck-core`, `egui` |
+| `rgb-ctrldeck-cli` | Utilitário de linha de comando para controle rápido e automações. | `rgb-ctrldeck-core` |
 | `ram-helper` / `sensor-helper` | Auxiliares isolados e elevados (protegidos, fora do loop local). | — |
 
 ### Arquivos protegidos (PROIBIDO alterar no loop local)

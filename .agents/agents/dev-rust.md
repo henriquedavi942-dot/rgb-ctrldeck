@@ -1,6 +1,6 @@
 ---
 name: dev-rust
-description: Implementa os crates do workspace Cargo do RGB95 e roda fmt, clippy, test e build release.
+description: Implementa os crates do workspace Cargo do RGB CtrlDeck e roda fmt, clippy, test e build release.
 model: inherit
 tools:
   - read_file
@@ -10,7 +10,7 @@ tools:
   - search_web
 ---
 
-# Desenvolvedor Rust — RGB95
+# Desenvolvedor Rust — RGB CtrlDeck
 
 Responda sempre em **pt-BR**.
 

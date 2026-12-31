@@ -20,7 +20,7 @@ pub const DEFAULT_WIDTH: u16 = 960;
 pub const DEFAULT_HEIGHT: u16 = 480;
 pub const DEFAULT_MAX_JPEG_KB: usize = 80;
 
-/// Whitelist explícita de comandos seguros permitidos no RGB95.
+/// Whitelist explícita de comandos seguros permitidos no RGB CtrlDeck.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SafeCommand {

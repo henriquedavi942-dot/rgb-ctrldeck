@@ -113,7 +113,7 @@ impl AudioLoopbackWorker {
         let s_clone = Arc::clone(&stop);
 
         let handle = std::thread::Builder::new()
-            .name("rgb95-audio-fft".to_string())
+            .name("rgb-ctrldeck-audio-fft".to_string())
             .spawn(move || run_wasapi_loop(b_clone, s_clone))
             .ok();
 

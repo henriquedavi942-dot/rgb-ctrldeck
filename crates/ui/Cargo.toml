@@ -1,15 +1,15 @@
 [package]
-name = "rgb95-ui"
+name = "rgb-ctrldeck-ui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "rgb95-ui"
+name = "rgb-ctrldeck-ui"
 path = "src/main.rs"
 
 [dependencies]
-rgb95-core = { path = "../core" }
+rgb-ctrldeck-core = { path = "../core" }
 eframe = { version = "0.31", default-features = false, features = ["glow"] }
 image.workspace = true
 serde_json.workspace = true

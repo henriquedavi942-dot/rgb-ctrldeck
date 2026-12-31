@@ -1,5 +1,5 @@
-//! Cliente não-bloqueante para leitura unidirecional de `\\.\pipe\rgb95-sensors`
-//! servido pelo ajudante elevado opcional `rgb95-sensor-helper.exe`.
+//! Cliente não-bloqueante para leitura unidirecional de `\\.\pipe\rgb-ctrldeck-sensors`
+//! servido pelo ajudante elevado opcional `rgb-ctrldeck-sensor-helper.exe`.
 //!
 //! Quando o ajudante não está em execução (ou está bloqueado por anti-cheat),
 //! recua por 5 s entre tentativas para manter uso de CPU próximo de 0%.
@@ -14,7 +14,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
-pub const SENSOR_PIPE_NAME: &str = r"\\.\pipe\rgb95-sensors";
+pub const SENSOR_PIPE_NAME: &str = r"\\.\pipe\rgb-ctrldeck-sensors";
 const RETRY_BACKOFF: Duration = Duration::from_secs(5);
 const READ_CAP: usize = 512;
 

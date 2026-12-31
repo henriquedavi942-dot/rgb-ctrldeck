@@ -1,11 +1,11 @@
 [package]
-name = "rgb95-sensors"
+name = "rgb-ctrldeck-sensors"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rgb95-core = { path = "../core" }
+rgb-ctrldeck-core = { path = "../core" }
 serde.workspace = true
 serde_json.workspace = true
 sysinfo.workspace = true

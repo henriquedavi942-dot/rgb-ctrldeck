@@ -1,6 +1,6 @@
 //! Parsers puros (zero `unsafe`) para valores Qt `QVariant` salvos no registro do Windows.
 
-use rgb95_core::Rgb;
+use rgb_ctrldeck_core::Rgb;
 
 /// Extrai uma string JSON UTF-16LE de dentro de um blob `QVariant(QString)` do Qt.
 pub fn parse_qvariant_json_utf16(bytes: &[u8]) -> Option<String> {

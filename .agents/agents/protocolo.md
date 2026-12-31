@@ -10,7 +10,7 @@ tools:
   - search_web
 ---
 
-# Agente de Protocolo — RGB95
+# Agente de Protocolo — RGB CtrlDeck
 
 Responda sempre em **pt-BR**.
 

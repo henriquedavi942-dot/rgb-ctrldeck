@@ -2,10 +2,10 @@ use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Write};
 use std::time::Instant;
 
-use rgb95_core::{
+use rgb_ctrldeck_core::{
     EffectKind, IpcRequest, IpcResponse, LcdMode, LcdRotation, LcdSceneConfig, PIPE_NAME, Rgb,
 };
-use rgb95_devices::jungle_leopard_lcd::{
+use rgb_ctrldeck_devices::jungle_leopard_lcd::{
     DEFAULT_HEIGHT, DEFAULT_MAX_JPEG_KB, DEFAULT_WIDTH, encode_rgb_to_jpeg,
     generate_test_pattern_rgb,
 };
@@ -34,8 +34,8 @@ fn send_request(req: &IpcRequest) -> Result<IpcResponse, String> {
             .map(|x| x.to_string())
             .unwrap_or_else(|| "pipe indisponível".to_string());
         format!(
-            "Não foi possível conectar ao rgb95-engine ({PIPE_NAME}): {e}. \
-             Inicie o rgb95-engine.exe primeiro."
+            "Não foi possível conectar ao rgb-ctrldeck-engine ({PIPE_NAME}): {e}. \
+             Inicie o rgb-ctrldeck-engine.exe primeiro."
         )
     })?;
 
@@ -84,7 +84,7 @@ fn run_bench_jpeg(iterations: usize) -> Result<(), String> {
 
 fn print_usage() {
     println!(
-        "Uso: rgb95-cli <comando>\n\
+        "Uso: rgb-ctrldeck-cli <comando>\n\
          Comandos:\n\
          \tstatus\n\
          \tcolor <#RRGGBB>\n\
@@ -403,7 +403,7 @@ fn main() {
         }
         "scan-devices" => {
             let include_all = args.get(1).is_some_and(|a| a == "--all");
-            let found = rgb95_devices::scanner::scan_all_devices(include_all);
+            let found = rgb_ctrldeck_devices::scanner::scan_all_devices(include_all);
             println!(
                 "{}",
                 serde_json::to_string_pretty(&found).unwrap_or_default()
@@ -442,7 +442,7 @@ fn main() {
                 eprintln!("ERRO: {message}");
                 std::process::exit(1);
             }
-            Ok(rgb95_core::IpcResponse::LcdPreview {
+            Ok(rgb_ctrldeck_core::IpcResponse::LcdPreview {
                 jpeg_bytes,
                 width,
                 height,

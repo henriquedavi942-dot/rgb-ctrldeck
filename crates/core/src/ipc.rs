@@ -8,7 +8,7 @@ use crate::lcd_scene::LcdSceneConfig;
 use crate::strimer::FiveRowsStrimerParams;
 
 /// Nome do named pipe IPC restrito ao SID do usuário atual.
-pub const PIPE_NAME: &str = r"\\.\pipe\rgb95-ipc";
+pub const PIPE_NAME: &str = r"\\.\pipe\rgb-ctrldeck-ipc";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum IpcRequest {

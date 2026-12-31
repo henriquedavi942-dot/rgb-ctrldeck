@@ -3,7 +3,7 @@
 
 use std::ffi::c_void;
 
-use rgb95_core::Rgb;
+use rgb_ctrldeck_core::Rgb;
 use windows::Win32::Foundation::{BOOL, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS,

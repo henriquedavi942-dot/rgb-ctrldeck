@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use rgb95_core::{EffectKind, Rgb};
+use rgb_ctrldeck_core::{EffectKind, Rgb};
 
 use crate::logger::RollingLogger;
 use crate::worker::EngineState;
@@ -38,7 +38,7 @@ impl LocalApiServer {
         logger.log("INFO", &format!("API local ativa em http://{addr}"));
 
         let handle = std::thread::Builder::new()
-            .name("rgb95-local-api".to_string())
+            .name("rgb-ctrldeck-local-api".to_string())
             .spawn(move || {
                 while !stop_clone.load(Ordering::Relaxed) {
                     match listener.accept() {
@@ -221,7 +221,7 @@ fn route_request(
 
     match (method, path) {
         ("GET", "/api/v1/status") => {
-            let resp = state.handle_request(rgb95_core::IpcRequest::Status, logger);
+            let resp = state.handle_request(rgb_ctrldeck_core::IpcRequest::Status, logger);
             ("200 OK", serde_json::to_string(&resp).unwrap_or_default())
         }
         ("POST", "/api/v1/lights/off") => {
@@ -308,7 +308,7 @@ fn apply_gsi_state(val: &serde_json::Value, state: &Arc<EngineState>) {
 #[cfg(test)]
 mod gsi_tests {
     use super::gsi_effect;
-    use rgb95_core::EffectKind;
+    use rgb_ctrldeck_core::EffectKind;
 
     #[test]
     fn flashed_flag_cs2_dispara_branco() {

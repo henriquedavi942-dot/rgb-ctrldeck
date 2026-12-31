@@ -28,7 +28,7 @@ Todos os comandos de controle seguem o envelope binário:
 | `payload` | `N` bytes | Opcional (`N = 0` se vazio) |
 | `csum` | 2 bytes (u16 LE) | Soma aditiva de todos os bytes anteriores `& 0xFFFF` |
 
-### 2.1 Tabela de Comandos Seguros (Permitidos no RGB95)
+### 2.1 Tabela de Comandos Seguros (Permitidos no RGB CtrlDeck)
 | `cmd` | Nome | Payload | Espera resposta? | Notas |
 |---|---|---|---|---|
 | `0x06` | `getDeviceInfo` | vazio | Sim | Resposta: envelope com JSON UTF-8 entre offset `5` e `len - 2` (contém `uid`, `width`, `height`, `angle`, `version`, `model`, `region`). |
@@ -40,7 +40,7 @@ Todos os comandos de controle seguem o envelope binário:
 | `0x21` | `close` | vazio | Sim | Fecha modo ativo (firmware `>= 3.1`). |
 | *(raw)* | `stop` | `[0xFF, 0xD9, 0xFF, 0xD9]` | Não | Marcador bruto de parada (firmware `>= 2.8`), enviado antes de comandos de controle. |
 
-> **Comandos PROIBIDOS no RGB95 (Seção 9):** `0x23` (`setSerialNum`), `0x01` (`restart` salvo recuperação explícita) e qualquer comando de **OTA/firmware**.
+> **Comandos PROIBIDOS no RGB CtrlDeck (Seção 9):** `0x23` (`setSerialNum`), `0x01` (`restart` salvo recuperação explícita) e qualquer comando de **OTA/firmware**.
 
 ### 2.2 Sequência de Handshake (Confirmada em `device.js` e `main.log`)
 1. `deviceClear`: aguarda `500 ms` → envia `[0xFF, 0xD9, 0xFF, 0xD9]` → envia `[0x00, 0x00, 0x00, 0x00]` → aguarda `200 ms`.
@@ -61,7 +61,7 @@ Cada quadro renderizado (960×480 ou 480×960) é comprimido em **JPEG** e envia
 - `len_u32_le`: tamanho exato do buffer `jpeg_bytes` em uint32 little-endian.
 - `csum_u16_le`: soma aditiva `(sum(len_bytes) + sum(jpeg_bytes)) & 0xFFFF` em uint16 little-endian.
 - **Controle adaptativo de qualidade:** se o JPEG ultrapassar o limite `max_size_kb` do modelo, reduzir a qualidade em passos de `2` (mínimo `1`).
-- **Otimização dirty-only no RGB95:** só re-encodar e reenviar quando o quadro realmente mudar (em tela estática, manter apenas o keepalive `0x11` a cada 1,5 s).
+- **Otimização dirty-only no RGB CtrlDeck:** só re-encodar e reenviar quando o quadro realmente mudar (em tela estática, manter apenas o keepalive `0x11` a cada 1,5 s).
 
 ## 4. Diferenças Observadas vs. Referência Comunitária
 | Item | Referência (`KruxSYS/jungle-leopard-display`) | Esta máquina (`app.asar` oficial) |

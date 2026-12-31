@@ -11,7 +11,7 @@
 | 2026-12-29 | Fase 2 — Extração matemática F1/F2 (`strimer_script_only.txt`) | 14.781 | 41,3 | Aproveitada | Extraiu divisão F1/F2, espelhamento horizontal e `Alternate` |
 | 2026-12-29 | Fase 2 — Extração matemática F3–F5 (`strimer_part2.txt`) | 8.049 | 61,2 | Aproveitada | Extraiu `Shift`, blocos F3, barra F4 (bounce/loop) |
 | 2026-12-29 | Fase 4 — Mapeamento `crates/engine/src/worker.rs` (870 linhas) | ~26.000 | 38,0 | Aproveitada | Localizou `SharedInner`, `handle_request`, `run_lcd_worker` e loop de FPS |
-| 2026-12-29 | Fase 4 — Mapeamento `crates/ui/src/main.rs` (604 linhas) | ~18.500 | 35,0 | Aproveitada | Localizou `Rgb95App`, `menubar`, `props_panel` e `statusbar` |
+| 2026-12-29 | Fase 4 — Mapeamento `crates/ui/src/main.rs` (604 linhas) | ~18.500 | 35,0 | Aproveitada | Localizou `RgbCtrlDeckApp`, `menubar`, `props_panel` e `statusbar` |
 | 2026-12-30 | Fase 6.1 — Resumo `crates/ui/src/theme.rs` (304 linhas) | ~9.500 | 42,0 | Aproveitada | Extraiu paletas hex exatas `SoftDark` e `Classic95` para paridade 1:1 com o LCD |
 | 2026-12-30 | Fase 6.1 — Resumo `crates/core/src/lcd_scene.rs` (625 linhas) | ~18.000 | 37,0 | Aproveitada | Mapeou structs/enums e faixas de linhas dos presets |
 | 2026-12-30 | Fase 6.1 — Resumo `crates/devices/src/lcd_compositor.rs` (984 linhas) | ~28.000 | 47,0 | Aproveitada | Mapeou `Palette` antiga e helpers de desenho antes do redesign Win95 |

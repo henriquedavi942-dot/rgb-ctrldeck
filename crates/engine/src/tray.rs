@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use rgb95_core::{EffectKind, Rgb};
+use rgb_ctrldeck_core::{EffectKind, Rgb};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::RemoteDesktop::{
@@ -70,7 +70,7 @@ pub fn run_tray_loop(
         stop_flag: stop_flag.clone(),
     });
 
-    let class_name = w!("RGB95_HiddenTrayWindow");
+    let class_name = w!("RGBCtrlDeck_HiddenTrayWindow");
 
     // SAFETY: chamadas padrão de registro e criação de janela oculta Win32.
     unsafe {
@@ -203,7 +203,7 @@ unsafe extern "system" fn wnd_proc(
             if let Some(ctx) = TRAY_CTX.get() {
                 match cmd {
                     CMD_STRIMER => ctx.state.set_effect(EffectKind::FiveRowsStrimer(Box::new(
-                        rgb95_core::FiveRowsStrimerParams::preset_branco(),
+                        rgb_ctrldeck_core::FiveRowsStrimerParams::preset_branco(),
                     ))),
                     CMD_SOLID_YELLOW => ctx.state.set_effect(EffectKind::Solid {
                         color: Rgb::new(0xFF, 0xD4, 0x00),
@@ -389,7 +389,7 @@ fn launch_ui() {
     if let Ok(exe) = std::env::current_exe()
         && let Some(dir) = exe.parent()
     {
-        let ui_exe = dir.join("rgb95-ui.exe");
+        let ui_exe = dir.join("rgb-ctrldeck-ui.exe");
         if ui_exe.exists() {
             let _ = std::process::Command::new(ui_exe).spawn();
         }

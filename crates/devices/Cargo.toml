@@ -1,12 +1,12 @@
 [package]
-name = "rgb95-devices"
+name = "rgb-ctrldeck-devices"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-rgb95-core = { path = "../core" }
-rgb95-sensors = { path = "../sensors" }
+rgb-ctrldeck-core = { path = "../core" }
+rgb-ctrldeck-sensors = { path = "../sensors" }
 hidapi.workspace = true
 serialport.workspace = true
 jpeg-encoder.workspace = true

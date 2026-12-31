@@ -6,7 +6,7 @@
 //! e zero escrita em flash/firmware.
 
 use hidapi::{HidApi, HidDevice};
-use rgb95_core::Rgb;
+use rgb_ctrldeck_core::Rgb;
 
 use crate::deeprgb_e8::{HidTransport, PACKET_SIZE};
 

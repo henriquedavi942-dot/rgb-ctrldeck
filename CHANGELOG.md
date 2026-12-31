@@ -2,11 +2,22 @@
 
 Todas as mudanças relevantes do projeto são documentadas neste arquivo.
 
+## [1.2.1] — 2026-12-31
+
+Rename completo do nome provisório antigo para **`RGB CtrlDeck`** / **`rgb-ctrldeck`**.
+
+### Mudanças
+- **Crates, binários e módulos:** `rgb-ctrldeck-{core,devices,sensors,import,engine,ui,cli,ram-helper,sensor-helper}` e `rgb_ctrldeck_*`.
+- **Named pipes e tarefas agendadas:** `\\.\pipe\rgb-ctrldeck-{ipc,ram,sensors}`, `RGBCtrlDeck-SensorHelper` e `RGBCtrlDeck-RamHelper`.
+- **Pasta de dados:** `%LOCALAPPDATA%\RGBCtrlDeck` (com migração automática de `%LOCALAPPDATA%\RGB95` no boot, preservando o backup antigo).
+- **Documentação, agentes e empacotamento:** atualizados `README.md`, `AGENTS.md`, `.agents/*`, `docs/*` e `packaging/*` *(preservando `docs/PROMPT.md` como registro histórico e limpezas de chave legada do Windows)*.
+- **Repositório GitHub:** `https://github.com/henriquedavi942-dot/rgb-ctrldeck`.
+
 ## [1.2.0] — 2026-12-31
 
 Base do **Hub Universal de Customização** + 86 melhorias do Gauntlet Loop (`qwen4` local + revisão completa na nuvem por **Código**, **Design** e **Guardião**). Zero alterações nos drivers físicos já validados.
 
-### Novos Módulos do Hub Universal (`rgb95-core` e `rgb95-devices`, modo simulado)
+### Novos Módulos do Hub Universal (`rgb-ctrldeck-core` e `rgb-ctrldeck-devices`, modo simulado)
 - **Ordem de Cor & Gama (`crates/core/src/color.rs`):** `ColorOrder` (`Rgb`, `Grb`, `Bgr`, `Brg`, `Rbg`, `Gbr`), `Rgb::to_ordered_bytes` e `Rgb::apply_gamma` (`NaN`/`Inf`-safe).
 - **Abstração de Dispositivos (`crates/core/src/device_hub.rs`):** trait `UniversalDevice`, `DeviceKind`, `DeviceZone`, `DeviceCapabilities`, `DeviceDescriptor` e `MockUniversalDevice`.
 - **Biblioteca de Componentes 2D (`crates/core/src/component_library.rs`):** 9 presets reutilizáveis estilo SignalRGB (`Fan12`/`16`/`24`, `Strip30`/`60`, `RamDdr5`, `GpuBar`, `AioBlock`, `Matrix8x8`).
@@ -51,12 +62,12 @@ Primeiro lançamento estável do **RGB CtrlDeck**, consolidando as Fases 0–11 
 - **Motor ultraleve + UI separada**: workspace Cargo com 9 crates; 5 executáveis release totalizando **~10 MB**; UI em `egui`/`glow` (sem WebView) com **~100 MB** apenas aberta e encerramento completo ao fechar/minimizar.
 - **DeepRGB E8 F (`2023:1408`)**: controle dos 8 canais ARGB (RGB888 e comprimido 4-bit), dirty-only, firmware read-only e até 120 Hz configurável.
 - **Colorful CVN B650M (`2F4C:1000`)**: controle direto ARGB na interface `2 / 0xFF01` (ignora `if 1 / 0xFF00`) com sync suave.
-- **RAM Asgard / ENE DDR5 (SMBus V2)**: helper isolado e oculto (`rgb95-ram-helper.exe`) via PawnIO opcional; bloqueio estrito `0x50..=0x57`, escrita exclusivamente volátil (`0x80A0 = 0x01`, nunca `0xAA`), thread dedicada (`180 ms`, `delta >= 10`, wakeup imediato saindo do preto) e `AverageSmooth` priorizando o Canal 2 (top-35%).
+- **RAM Asgard / ENE DDR5 (SMBus V2)**: helper isolado e oculto (`rgb-ctrldeck-ram-helper.exe`) via PawnIO opcional; bloqueio estrito `0x50..=0x57`, escrita exclusivamente volátil (`0x80A0 = 0x01`, nunca `0xAA`), thread dedicada (`180 ms`, `delta >= 10`, wakeup imediato saindo do preto) e `AverageSmooth` priorizando o Canal 2 (top-35%).
 - **Jungle Leopard Pro Flow 240 LCD (`33C3:7788`, `TXW818`, `960×480`)**:
   - YUV 4:2:0 JPEG (`<= 80 KB`) via `jpeg-encoder` puro Rust + keepalive `0x11` e calibração de cor **ST7701S**.
   - **16 temas arquiteturais** com mini-previews, **Auto-Reflow Zero-Hole**, drag-and-drop de módulos, GIF, vídeo pré-processado em MJPEG sem ffmpeg e **Playlist**.
   - Fonte oficial **Faithful 32x** (`Regular` + `Semibold`, SIL OFL 1.1) nos 7 temas retrô e títulos da UI, somada a `Pixelify Sans`, `IBM Plex Sans` e `Share Tech Mono`.
-  - Telemetria completa (CPU via PawnIO `rgb95-sensor-helper.exe` somente leitura, GPU via NVML, RAM, disco, rede), clima Open-Meteo e mídia Windows GSMTC com capa.
+  - Telemetria completa (CPU via PawnIO `rgb-ctrldeck-sensor-helper.exe` somente leitura, GPU via NVML, RAM, disco, rede), clima Open-Meteo e mídia Windows GSMTC com capa.
 - **Iluminação, Importação & Sistema**:
   - Importação somente leitura do SignalRGB e efeito **`5-FILEIRAS-STRIMER`** nativo em Rust.
   - Customização 1:1 em tempo real na aba Iluminação, fundo animado estilo SignalRGB (`80×50`) e editor de layout 2D drag-and-drop.

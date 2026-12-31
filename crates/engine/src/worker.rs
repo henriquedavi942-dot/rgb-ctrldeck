@@ -4,17 +4,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use rgb95_core::{
+use rgb_ctrldeck_core::{
     CanvasLayout, ColorfulSyncMode, DeviceStatus, EffectKind, EngineConfig, FiveRowsStrimerParams,
     FiveRowsStrimerState, IpcRequest, IpcResponse, LcdMode, LcdSceneConfig, LoadMetric,
     PreviewSnapshot, Profile, Rgb, apply_channel_adjustments, render_ambient_frame,
     render_audio_frame, render_frame_with_telemetry, sample_layout,
 };
-use rgb95_devices::lcd_compositor::{
+use rgb_ctrldeck_devices::lcd_compositor::{
     AnimatedFrame, DashboardInput, load_gif_frames, load_mjpeg_frames, render_dashboard_rgb,
     rotate_rgb24,
 };
-use rgb95_sensors::{
+use rgb_ctrldeck_sensors::{
     AudioLoopbackWorker, GRID_H, GRID_W, MediaMonitor, ScreenCapturer, TelemetryCollector,
     WeatherCache,
 };
@@ -43,12 +43,12 @@ fn self_memory_mb() -> (f32, f32) {
         (0.0, 0.0)
     }
 }
-use rgb95_devices::colorful_mb::{ColorfulMBoardDriver, RealColorfulTransport};
-use rgb95_devices::deeprgb_e8::{
+use rgb_ctrldeck_devices::colorful_mb::{ColorfulMBoardDriver, RealColorfulTransport};
+use rgb_ctrldeck_devices::deeprgb_e8::{
     DeepRgbE8Driver, HidTransport, KEEPALIVE_INTERVAL_MS as E8_KEEPALIVE_MS,
     MAX_LEDS_PER_CHANNEL as E8_MAX_LEDS_PER_CHANNEL, MockHidTransport, RealHidTransport,
 };
-use rgb95_devices::jungle_leopard_lcd::{
+use rgb_ctrldeck_devices::jungle_leopard_lcd::{
     JungleLeopardLcdDriver, MockSerialTransport, RealSerialTransport, SerialTransport,
     generate_test_pattern_rgb, load_image_rgb,
 };
@@ -725,7 +725,7 @@ impl EngineState {
                     message: format!("Brilho LCD ajustado para {clamped}%"),
                 }
             }
-            IpcRequest::ImportSignalRgb => match rgb95_import::import_from_signalrgb() {
+            IpcRequest::ImportSignalRgb => match rgb_ctrldeck_import::import_from_signalrgb() {
                 Ok(imp) => {
                     let msg = imp.summary();
                     let cfg_to_save = {
@@ -766,7 +766,7 @@ impl EngineState {
             IpcRequest::Shutdown => {
                 logger.log("INFO", "Shutdown solicitado via IPC");
                 IpcResponse::Ok {
-                    message: "Encerrando rgb95-engine".to_string(),
+                    message: "Encerrando rgb-ctrldeck-engine".to_string(),
                 }
             }
         }
@@ -887,7 +887,7 @@ impl AnyHid {
     fn send_frame(
         &mut self,
         channels: &[Vec<Rgb>],
-        mode: rgb95_core::ColorMode,
+        mode: rgb_ctrldeck_core::ColorMode,
     ) -> Result<bool, String> {
         match self {
             Self::Real(d) => d.send_frame(channels, mode),
@@ -1386,9 +1386,9 @@ pub fn run_rgb_worker(
             };
             let audio_bands = audio_worker.as_ref().map(AudioLoopbackWorker::latest_bands);
             for py in 0..BG_H {
-                let cy = (py as f32 + 0.5) * (rgb95_core::CANVAS_HEIGHT / BG_H as f32);
+                let cy = (py as f32 + 0.5) * (rgb_ctrldeck_core::CANVAS_HEIGHT / BG_H as f32);
                 for px in 0..BG_W {
-                    let cx = (px as f32 + 0.5) * (rgb95_core::CANVAS_WIDTH / BG_W as f32);
+                    let cx = (px as f32 + 0.5) * (rgb_ctrldeck_core::CANVAS_WIDTH / BG_W as f32);
                     let rgb = match &effective {
                         EffectKind::FiveRowsStrimer(params) => strimer_state
                             .eval_pixel(cx, cy, params)
@@ -1410,13 +1410,13 @@ pub fn run_rgb_worker(
                                 Rgb::BLACK
                             }
                         }
-                        other => rgb95_core::sample_effect_canvas(
+                        other => rgb_ctrldeck_core::sample_effect_canvas(
                             other,
                             t_now,
                             cx,
                             cy,
-                            rgb95_core::CANVAS_WIDTH,
-                            rgb95_core::CANVAS_HEIGHT,
+                            rgb_ctrldeck_core::CANVAS_WIDTH,
+                            rgb_ctrldeck_core::CANVAS_HEIGHT,
                             load_pct,
                         )
                         .scale_brightness(config.brightness),
@@ -1730,14 +1730,18 @@ pub fn run_lcd_worker(
                         }
                         let snap = &cached_snap;
                         let weather = if scene.layers.iter().any(|l| {
-                            l.enabled && matches!(l.kind, rgb95_core::LcdLayerKind::Weather)
+                            l.enabled && matches!(l.kind, rgb_ctrldeck_core::LcdLayerKind::Weather)
                         }) {
                             weather_cache.get_or_fetch(scene.weather_lat, scene.weather_lon)
                         } else {
                             None
                         };
                         let media = if scene.layers.iter().any(|l| {
-                            l.enabled && matches!(l.kind, rgb95_core::LcdLayerKind::MediaNowPlaying)
+                            l.enabled
+                                && matches!(
+                                    l.kind,
+                                    rgb_ctrldeck_core::LcdLayerKind::MediaNowPlaying
+                                )
                         }) {
                             media_mon.current_track(scene.media_show_cover)
                         } else {
@@ -1745,13 +1749,15 @@ pub fn run_lcd_worker(
                         };
                         let (h24, min, sec) = local_hms();
                         let has_gif_tile = scene.layers.iter().any(|l| {
-                            l.enabled && matches!(l.kind, rgb95_core::LcdLayerKind::GifTile { .. })
+                            l.enabled
+                                && matches!(l.kind, rgb_ctrldeck_core::LcdLayerKind::GifTile { .. })
                         });
                         if has_gif_tile {
                             gif_tile_tick = gif_tile_tick.wrapping_add(1);
                             for l in &scene.layers {
                                 if l.enabled
-                                    && let rgb95_core::LcdLayerKind::GifTile { path } = &l.kind
+                                    && let rgb_ctrldeck_core::LcdLayerKind::GifTile { path } =
+                                        &l.kind
                                     && !path.trim().is_empty()
                                     && !gif_tile_cache.contains_key(path)
                                 {
@@ -1765,7 +1771,7 @@ pub fn run_lcd_worker(
                                     } else {
                                         load_image_rgb(path, 320, 200)
                                             .map(|rgb| {
-                                                vec![rgb95_devices::lcd_compositor::AnimatedFrame {
+                                                vec![rgb_ctrldeck_devices::lcd_compositor::AnimatedFrame {
                                                     width: 320,
                                                     height: 200,
                                                     rgb24: rgb,
@@ -1804,7 +1810,8 @@ pub fn run_lcd_worker(
                         last_dashboard_tick = Instant::now();
                     }
                     let has_gif_tile = scene.layers.iter().any(|l| {
-                        l.enabled && matches!(l.kind, rgb95_core::LcdLayerKind::GifTile { .. })
+                        l.enabled
+                            && matches!(l.kind, rgb_ctrldeck_core::LcdLayerKind::GifTile { .. })
                     });
                     next_wait_ms = if has_gif_tile {
                         interval_ms.min(180)
@@ -1950,13 +1957,14 @@ pub fn run_lcd_worker(
                         && last_preview_encode.elapsed() >= Duration::from_millis(100)
                 };
                 if need_preview
-                    && let Ok((jpeg, _q)) = rgb95_devices::jungle_leopard_lcd::encode_rgb_to_jpeg(
-                        &rgb,
-                        lcd_cfg.width,
-                        lcd_cfg.height,
-                        82,
-                        lcd_cfg.max_jpeg_kb,
-                    )
+                    && let Ok((jpeg, _q)) =
+                        rgb_ctrldeck_devices::jungle_leopard_lcd::encode_rgb_to_jpeg(
+                            &rgb,
+                            lcd_cfg.width,
+                            lcd_cfg.height,
+                            82,
+                            lcd_cfg.max_jpeg_kb,
+                        )
                 {
                     last_preview_encode = Instant::now();
                     let mut g = state.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -1964,7 +1972,7 @@ pub fn run_lcd_worker(
                 }
                 // Aplica calibração ST7701S somente no quadro enviado à tela física.
                 let mut physical_rgb = rgb.clone();
-                rgb95_devices::lcd_compositor::apply_color_calibration_rgb(
+                rgb_ctrldeck_devices::lcd_compositor::apply_color_calibration_rgb(
                     &mut physical_rgb,
                     &scene.color_cal,
                 );
@@ -2040,7 +2048,7 @@ pub fn run_lcd_worker(
     }
 }
 
-/// Thread dedicada da RAM Asgard DDR5 (ENE SMBus via `rgb95-ram-helper.exe`).
+/// Thread dedicada da RAM Asgard DDR5 (ENE SMBus via `rgb-ctrldeck-ram-helper.exe`).
 /// Throttle gentil (180 ms, delta >= 10) protege a latência DPC do mouse no chipset AMD PIIX4
 /// e nunca bloqueia a taxa real da DeepRGB E8 F nem da placa-mãe Colorful.
 pub fn run_ram_worker(
@@ -2265,13 +2273,13 @@ pub fn run_profile_auto_watcher(
     }
 }
 
-/// Envia um quadro RGB volátil ao pipe `\\.\pipe\rgb95-ram` do `rgb95-ram-helper.exe`.
+/// Envia um quadro RGB volátil ao pipe `\\.\pipe\rgb-ctrldeck-ram` do `rgb-ctrldeck-ram-helper.exe`.
 fn send_ram_pipe_frame(colors: &[[u8; 3]]) -> Option<(usize, u64)> {
     use std::io::{Read, Write};
     let mut pipe = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
-        .open(r"\\.\pipe\rgb95-ram")
+        .open(r"\\.\pipe\rgb-ctrldeck-ram")
         .ok()?;
     let payload = serde_json::json!({ "colors": colors }).to_string();
     pipe.write_all(payload.as_bytes()).ok()?;

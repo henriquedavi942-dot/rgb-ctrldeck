@@ -1,6 +1,6 @@
 # Matriz de Funcionalidades (`docs/FUNCIONALIDADES.md`)
 
-Levantamento comparativo baseado nos 3 apps atuais (**SignalRGB**, **DRGBmod**, **Jungle Leopard Display**) e nos concorrentes abertos (**OpenRGB**, **Artemis RGB**), com viabilidade, custo de desempenho estimado e fase planejada no RGB95.
+Levantamento comparativo baseado nos 3 apps atuais (**SignalRGB**, **DRGBmod**, **Jungle Leopard Display**) e nos concorrentes abertos (**OpenRGB**, **Artemis RGB**), com viabilidade, custo de desempenho estimado e fase planejada no RGB CtrlDeck.
 
 ## 1. Importação e Compatibilidade
 | Recurso | Origem | Viabilidade | Custo (CPU/RAM/GPU) | Fase |
@@ -59,10 +59,10 @@ Levantamento comparativo baseado nos 3 apps atuais (**SignalRGB**, **DRGBmod**, 
 | Recurso | Origem | Viabilidade | Custo | Fase |
 |---|---|---|---|---|
 | Motor sem janela + bandeja do sistema (perfis, brilho, apagar, abrir UI, sair) | OpenRGB, SignalRGB | Alta | Mínimo | Fase 1 |
-| UI separada em `egui` (neo-brutalismo Win95) via named pipe | RGB95 | Alta | +≤100 MB apenas aberta | Fase 3 |
+| UI separada em `egui` (neo-brutalismo Win95) via named pipe | RGB CtrlDeck | Alta | +≤100 MB apenas aberta | Fase 3 |
 | CLI de controle e diagnóstico | OpenRGB | Alta | Nulo | Fase 1/2 |
 | Iniciar com o Windows (somente com OK explícito) | Todos | Alta | Nulo | Fase 3 |
 | Reconexão automática após suspensão/desconexão USB | Todos | Alta | Nulo | Fase 1 |
-| Atalhos globais, backup da config, logs rotativos | RGB95, Artemis | Alta | Nulo | Fase 3 |
+| Atalhos globais, backup da config, logs rotativos | RGB CtrlDeck, Artemis | Alta | Nulo | Fase 3 |
 | Macros | SignalRGB, Artemis | Média | Baixo | Fase 6 |
 | API local (só `localhost`, com token) + controle pelo celular | OpenRGB SDK, SignalRGB | Média | Baixo | Fase 6 |

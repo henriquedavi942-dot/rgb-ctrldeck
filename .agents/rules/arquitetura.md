@@ -1,4 +1,4 @@
-# Arquitetura — RGB95
+# Arquitetura — RGB CtrlDeck
 
 ## Workspace Cargo
 Módulos planejados:

@@ -45,7 +45,7 @@ Quando habilitada, cada par de LEDs consecutivos `(R0, G0, B0, R1, G1, B1)` é e
 - `byte[1] = (B0 >> 4) | ((R1 >> 4) << 4)`
 - `byte[2] = (G1 >> 4) | ((B1 >> 4) << 4)`
 
-Isso dobra a capacidade por pacote (`42` LEDs/pacote em vez de `21`), reduzindo tráfego USB pela metade às custas de 4 bits por canal (16 níveis de intensidade). Para transições suaves em `rgb95`, o modo `0xBB` (RGB888 completo) deve ser o padrão, mantendo `0xAA` como opção configurável.
+Isso dobra a capacidade por pacote (`42` LEDs/pacote em vez de `21`), reduzindo tráfego USB pela metade às custas de 4 bits por canal (16 níveis de intensidade). Para transições suaves em `rgb-ctrldeck`, o modo `0xBB` (RGB888 completo) deve ser o padrão, mantendo `0xAA` como opção configurável.
 
 #### Pacotes de Dados (`0x47 + i`)
 - Máximo de bytes de cor por pacote: `63` bytes (`21` LEDs sem compressão, ou `42` LEDs com compressão).

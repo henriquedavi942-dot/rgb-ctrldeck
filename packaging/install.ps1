@@ -10,11 +10,11 @@ $programsDir = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $runKeyPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 $binaries = @(
-    'rgb95-engine.exe',
-    'rgb95-ui.exe',
-    'rgb95-cli.exe',
-    'rgb95-sensor-helper.exe',
-    'rgb95-ram-helper.exe'
+    'rgb-ctrldeck-engine.exe',
+    'rgb-ctrldeck-ui.exe',
+    'rgb-ctrldeck-cli.exe',
+    'rgb-ctrldeck-sensor-helper.exe',
+    'rgb-ctrldeck-ram-helper.exe'
 )
 
 foreach ($bin in $binaries) {
@@ -25,7 +25,7 @@ foreach ($bin in $binaries) {
 }
 
 Write-Host "Encerrando instancia aberta antes de atualizar..."
-Stop-Process -Name 'rgb95-ui', 'rgb95-engine' -Force -ErrorAction SilentlyContinue
+Stop-Process -Name 'rgb-ctrldeck-ui', 'rgb-ctrldeck-engine' -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 
 Write-Host "Instalando RGB CtrlDeck em: $installDir"
@@ -50,7 +50,7 @@ $iconPath = Join-Path $installDir 'app.ico'
 $wsh = New-Object -ComObject WScript.Shell
 
 $engineShortcut = $wsh.CreateShortcut((Join-Path $programsDir 'RGB CtrlDeck.lnk'))
-$engineShortcut.TargetPath = Join-Path $installDir 'rgb95-engine.exe'
+$engineShortcut.TargetPath = Join-Path $installDir 'rgb-ctrldeck-engine.exe'
 $engineShortcut.WorkingDirectory = $installDir
 $engineShortcut.Description = 'RGB CtrlDeck (motor em segundo plano na bandeja)'
 if (Test-Path -LiteralPath $iconPath) {
@@ -59,7 +59,7 @@ if (Test-Path -LiteralPath $iconPath) {
 $engineShortcut.Save()
 
 $uiShortcut = $wsh.CreateShortcut((Join-Path $programsDir 'RGB CtrlDeck (Interface).lnk'))
-$uiShortcut.TargetPath = Join-Path $installDir 'rgb95-ui.exe'
+$uiShortcut.TargetPath = Join-Path $installDir 'rgb-ctrldeck-ui.exe'
 $uiShortcut.WorkingDirectory = $installDir
 $uiShortcut.Description = 'RGB CtrlDeck (interface grafica)'
 if (Test-Path -LiteralPath $iconPath) {
@@ -68,7 +68,7 @@ if (Test-Path -LiteralPath $iconPath) {
 $uiShortcut.Save()
 
 if ($AutoStart) {
-    $cmd = "`"$(Join-Path $installDir 'rgb95-engine.exe')`""
+    $cmd = "`"$(Join-Path $installDir 'rgb-ctrldeck-engine.exe')`""
     Set-ItemProperty -Path $runKeyPath -Name 'RGBCtrlDeck' -Value $cmd
     Remove-ItemProperty -Path $runKeyPath -Name 'RGB95' -ErrorAction SilentlyContinue
     Write-Host "Inicializacao automatica habilitada em HKCU Run (RGBCtrlDeck)."

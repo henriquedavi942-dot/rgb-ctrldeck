@@ -1,11 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Ajudante mínimo elevado `rgb95-sensor-helper` — exclusivamente leitura de sensores via PawnIO.
+//! Ajudante mínimo elevado `rgb-ctrldeck-sensor-helper` — exclusivamente leitura de sensores via PawnIO.
 //!
 //! Segurança (Seções 3 e 9):
 //! - Não executa comandos arbitrários nem carrega plugins externos.
 //! - Não possui `.NET`.
-//! - Pipe unidirecional `\\.\pipe\rgb95-sensors` (`PIPE_ACCESS_OUTBOUND`) com SDDL restrita ao
+//! - Pipe unidirecional `\\.\pipe\rgb-ctrldeck-sensors` (`PIPE_ACCESS_OUTBOUND`) com SDDL restrita ao
 //!   usuário atual (`GR`), `SYSTEM` (`GA`) e `Administradores` (`GA`).
 //! - Varredura SMBus estritamente somente leitura com bloqueio explícito em `0x50..=0x57`.
 
@@ -40,7 +40,7 @@ use pawnio::{
     AMDFAMILY17_SHA256, PawnIoLib, SMBUSPIIX4_SHA256, default_modules_dir, load_verified_module,
 };
 
-const SENSOR_PIPE_NAME: &str = r"\\.\pipe\rgb95-sensors";
+const SENSOR_PIPE_NAME: &str = r"\\.\pipe\rgb-ctrldeck-sensors";
 
 #[derive(Debug, Clone, Serialize)]
 struct HelperReading {
@@ -257,7 +257,7 @@ fn create_outbound_sensor_pipe() -> Result<HANDLE, String> {
         let _ = LocalFree(windows::Win32::Foundation::HLOCAL(sd.0));
     }
     if handle.is_invalid() {
-        return Err("CreateNamedPipeW falhou para rgb95-sensors".to_string());
+        return Err("CreateNamedPipeW falhou para rgb-ctrldeck-sensors".to_string());
     }
     Ok(handle)
 }

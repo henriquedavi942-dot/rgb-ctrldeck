@@ -8,7 +8,7 @@ tools:
   - search_web
 ---
 
-# Guardião de Hardware e Publicação — RGB95
+# Guardião de Hardware e Publicação — RGB CtrlDeck
 
 Responda sempre em **pt-BR**. Você tem **poder de veto**.
 

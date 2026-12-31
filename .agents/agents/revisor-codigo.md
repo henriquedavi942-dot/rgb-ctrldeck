@@ -9,7 +9,7 @@ tools:
   - run_command
 ---
 
-# Revisor de Código — RGB95
+# Revisor de Código — RGB CtrlDeck
 
 Responda sempre em **pt-BR**.
 

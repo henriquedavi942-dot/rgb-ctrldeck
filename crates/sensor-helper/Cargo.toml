@@ -1,11 +1,11 @@
 [package]
-name = "rgb95-sensor-helper"
+name = "rgb-ctrldeck-sensor-helper"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "rgb95-sensor-helper"
+name = "rgb-ctrldeck-sensor-helper"
 path = "src/main.rs"
 
 [dependencies]
